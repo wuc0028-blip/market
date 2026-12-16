@@ -1,7 +1,12 @@
 import httpInstance from "@/utils/http";
-export function getBanneAPI() {
+// 获取banner轮播图
+export function getBanneAPI(params = {}) {
+  const { distributionSite = "1" } = params;
   return httpInstance({
     url: "/home/banner",
+    params: {
+      distributionSite,
+    },
   });
 }
 
