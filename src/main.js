@@ -1,29 +1,15 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
-import { useIntersectionObserver } from "@vueuse/core";
 
 import App from "./App.vue";
 import router from "./router";
 
 import "@/styles/common.scss";
+// 引入懒加载插件并注册
+import { lazyPlugin } from "@/directives/index.js";
 const app = createApp(App);
 
 app.use(createPinia());
 app.use(router);
-
-// 定义全局指令
-app.directive("img-lazy", {
-  mounted(el, binding) {
-    console.log(el, binding.value);
-    const { stop } = useIntersectionObserver(el, ([isIntersecting]) => {
-      console.log(isIntersecting);
-      if (isIntersecting) {
-        // 进入视口区域
-        el.src = binding.value;
-        stop();
-      }
-    });
-  },
-});
-
+app.use(lazyPlugin);
 app.mount("#app");
