@@ -1,32 +1,11 @@
 <script setup>
-import { getCategoryAPI } from "@/apis/category";
-import { onMounted, ref } from "vue";
-import { useRoute } from "vue-router";
-import { getBanneAPI } from "@/apis/home";
 import GoodsItem from "../Home/components/GoodsItem.vue";
-import { onBeforeRouteUpdate } from "vue-router";
-const categoryData = ref({});
-const route = useRoute();
-const geCategory = async (id = route.params.id) => {
-  const res = await getCategoryAPI(id);
-  categoryData.value = res.result;
-};
-onMounted(() => geCategory());
-onBeforeRouteUpdate((to) => {
-  console.log("路由变化");
-  geCategory(to.params.id);
-});
+import { useBanner } from "@/views/Category/composables/useBanner.js";
+import { useCategory } from "./composables/useCategory.js";
+const { bannerList } = useBanner();
+const { categoryData } = useCategory();
 
 // 获取banner
-const bannerList = ref([]);
-const getBanner = async () => {
-  const res = await getBanneAPI({
-    distributionSite: "2",
-  });
-  console.log(res);
-  bannerList.value = res.result;
-};
-onMounted(() => getBanner());
 </script>
 
 <template>
