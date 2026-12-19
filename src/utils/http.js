@@ -1,4 +1,6 @@
 import axios from "axios";
+import "element-plus/theme-chalk/el-message.css";
+import { ElMessage } from "element-plus";
 
 const httpInstance = axios.create({
   baseURL: "https://pcapi-xiaotuxian-front-devtest.itheima.net",
@@ -16,15 +18,17 @@ httpInstance.interceptors.request.use(
   },
 );
 
-// 添加响应拦截器
+// axios响应式拦截器
 httpInstance.interceptors.response.use(
-  function (response) {
-    // 对响应数据做点什么
-    return response.data;
-  },
-  function (error) {
-    // 对响应错误做点什么
-    return Promise.reject(error);
+  (res) => res.data,
+  (e) => {
+    // 统一错误提示
+    ElMessage({
+      type: "warning",
+      message: e.response.data.message,
+    });
+    return Promise.reject(e);
   },
 );
+
 export default httpInstance;
