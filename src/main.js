@@ -1,5 +1,6 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
+import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 
 import App from "./App.vue";
 import router from "./router";
@@ -10,8 +11,10 @@ import { componentPlugin } from "@/components/index.js";
 // 引入懒加载插件并注册
 import { lazyPlugin } from "@/directives/index.js";
 const app = createApp(App);
-
-app.use(createPinia());
+const pinia = createPinia();
+// 注册pinia持久化插件
+pinia.use(piniaPluginPersistedstate);
+app.use(pinia);
 app.use(router);
 app.use(lazyPlugin);
 app.use(componentPlugin);
