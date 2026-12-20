@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { ref, computed } from "vue";
 export const useCartStore = defineStore(
   "cart",
   () => {
@@ -22,8 +22,15 @@ export const useCartStore = defineStore(
       const idx = cartList.value.findIndex((item) => skuId === item.skuId);
       cartList.value.splice(idx, 1);
     };
+    // 购物车计算
+    // 1.总的数量（所有count总和）
+    const allCount = computed(() => cartList.value.reduce((a, c) => a + c.count, 0));
+    // 2.总价（count * price）
+    const allPrice = computed(() => cartList.value.reduce((a, c) => a + c.count * c.price, 0));
     return {
       cartList,
+      allCount,
+      allPrice,
       addCart,
       delCart,
     };
