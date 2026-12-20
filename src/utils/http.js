@@ -1,6 +1,7 @@
 import axios from "axios";
 import "element-plus/theme-chalk/el-message.css";
 import { ElMessage } from "element-plus";
+import { useUserStore } from "@/stores/user";
 
 const httpInstance = axios.create({
   baseURL: "https://pcapi-xiaotuxian-front-devtest.itheima.net",
@@ -8,14 +9,17 @@ const httpInstance = axios.create({
 });
 
 httpInstance.interceptors.request.use(
-  function (config) {
-    // 在发送请求之前做些什么
-    return config;
+  (confing) => {
+    // 1.从pinia里获取token数据
+    const userStore = useUserStore();
+    // 2.根据后端有求，拼接token数据
+    const token = userStore.userInfo.token;
+    if (token) {
+      confing.headers.Authorization = `Bearer ${token}`;
+    }
+    return confing;
   },
-  function (error) {
-    // 对请求错误做些什么
-    return Promise.reject(error);
-  },
+  (e) => Promise.reject(e),
 );
 
 // axios响应式拦截器
