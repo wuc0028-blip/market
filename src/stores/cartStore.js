@@ -22,6 +22,12 @@ export const useCartStore = defineStore(
       const idx = cartList.value.findIndex((item) => skuId === item.skuId);
       cartList.value.splice(idx, 1);
     };
+    // 单选功能性
+    const singleCheck = (skuId, selected) => {
+      // 通过skuId找到修改的那一项，然后把它的selected修改为传过来的selected
+      const item = cartList.value.find((item) => item.skuId === skuId);
+      item.selected = selected;
+    };
     // 购物车计算
     // 1.总的数量（所有count总和）
     const allCount = computed(() => cartList.value.reduce((a, c) => a + c.count, 0));
@@ -33,6 +39,7 @@ export const useCartStore = defineStore(
       allPrice,
       addCart,
       delCart,
+      singleCheck,
     };
   },
   {
