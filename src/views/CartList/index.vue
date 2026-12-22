@@ -41,7 +41,7 @@ const allCheck = (selected) => {
               </td>
               <td>
                 <div class="goods">
-                  <RouterLink to="/"><img :src="i.pictures" alt="" /></RouterLink>
+                  <RouterLink to="/"><img :src="i.picture || i.pictures" alt="" /></RouterLink>
                   <div>
                     <p class="name ellipsis">
                       {{ i.name }}

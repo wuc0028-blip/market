@@ -1,7 +1,12 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { useUserStore } from "./user";
-import { insertCartAPI, findNewCartListAPI } from "@/apis/cart";
+import { useUserStore } from "./userStore";
+import { insertCartAPI, findNewCartListAPI, delCartAPI } from "@/apis/cart";
+// 获取最新购物车列表action函数
+const updateNewLisst = async () => {
+  const res = await findNewCartListAPI();
+  cartList.value = res.result;
+};
 export const useCartStore = defineStore(
   "cart",
   () => {
@@ -12,11 +17,10 @@ export const useCartStore = defineStore(
     // 2.定义action函数
     const addCart = async (goods) => {
       const { skuId, count } = goods;
-      if (isLogin) {
+      if (isLogin.value) {
         // 登录之后的加入购物车逻辑
         await insertCartAPI({ skuId, count });
-        const res = findNewCartListAPI();
-        cartList.value = res.result;
+        updateNewLisst();
       } else {
         // 反之走本地逻辑
         // 添加购物车操作
@@ -30,10 +34,15 @@ export const useCartStore = defineStore(
         }
       }
     };
+
     // 删除购物车
-    const delCart = (skuId) => {
-      const idx = cartList.value.findIndex((item) => skuId === item.skuId);
-      if (idx !== -1) {
+    const delCart = async (skuId) => {
+      if (isLogin.value) {
+        // 调用接口，实现购物车删除逻辑
+        await delCartAPI([skuId]);
+        updateNewLisst();
+      } else {
+        const idx = cartList.value.findIndex((item) => skuId === item.skuId);
         cartList.value.splice(idx, 1);
       }
     };
