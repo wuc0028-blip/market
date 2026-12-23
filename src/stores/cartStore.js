@@ -3,7 +3,7 @@ import { ref, computed } from "vue";
 import { useUserStore } from "./userStore";
 import { insertCartAPI, findNewCartListAPI, delCartAPI } from "@/apis/cart";
 // 获取最新购物车列表action函数
-const updateNewLisst = async () => {
+const updateNewList = async () => {
   const res = await findNewCartListAPI();
   cartList.value = res.result;
 };
@@ -20,7 +20,7 @@ export const useCartStore = defineStore(
       if (isLogin.value) {
         // 登录之后的加入购物车逻辑
         await insertCartAPI({ skuId, count });
-        updateNewLisst();
+        updateNewList();
       } else {
         // 反之走本地逻辑
         // 添加购物车操作
@@ -91,6 +91,7 @@ export const useCartStore = defineStore(
       delCart,
       singleCheck,
       allCheck,
+      updateNewList,
     };
   },
   {
