@@ -46,6 +46,11 @@ export const useCartStore = defineStore(
         cartList.value.splice(idx, 1);
       }
     };
+
+    // 清除购物车功能
+    const clearCart = () => {
+      cartList.value = [];
+    };
     // 全选功能
     const allCheck = (selected) => {
       // 就是把cartlist当中的每一项都设置为当前的全选框状态
@@ -81,6 +86,7 @@ export const useCartStore = defineStore(
       isAll,
       selectedCount,
       selectedPrice,
+      clearCart,
       addCart,
       delCart,
       singleCheck,

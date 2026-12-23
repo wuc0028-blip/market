@@ -2,9 +2,11 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { loginAPI } from "@/apis/user";
+import { useCartStore } from "./cartStore";
 export const useUserStore = defineStore(
   "user",
   () => {
+    const cartStore = useCartStore();
     // 1.定义管理用户的store
 
     const userInfo = ref({});
@@ -16,6 +18,8 @@ export const useUserStore = defineStore(
     // 退出时清除用户信息action函数
     const clearUserInfo = () => {
       userInfo.value = {};
+      // 执行清除购物车的action函数
+      cartStore.clearCart();
     };
     // 3.通过return对象的格式把store数据和action函数return一下
     return {
