@@ -10,3 +10,13 @@ export const loginAPI = ({ account, password }) => {
     },
   });
 };
+
+// 个人中心
+export const getLikeListAPI = ({ limit = 4 }) => {
+  return request({
+    url: "/goods/relevant",
+    params: {
+      limit,
+    },
+  });
+};
