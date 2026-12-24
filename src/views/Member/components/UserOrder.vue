@@ -14,6 +14,8 @@ const tabTypes = [
 // 订单列表
 // 获取订单列表
 const orderList = ref([]);
+// 分页总数
+const total = ref(0);
 const params = ref({
   orderState: 0,
   page: 1,
@@ -29,6 +31,12 @@ onMounted(() => getOrderList());
 const tabChange = (type) => {
   console.log(type);
   params.value.orderState = type;
+  getOrderList();
+};
+// 页数切换
+const pageChange = (page) => {
+  console.log(page);
+  params.value.page = page;
   getOrderList();
 };
 </script>
@@ -112,7 +120,13 @@ const tabChange = (type) => {
           </div>
           <!-- 分页 -->
           <div class="pagination-container">
-            <el-pagination background layout="prev, pager, next" />
+            <el-pagination
+              :total="total"
+              :page-sizes="params.pageSize"
+              @current-change="pageChange"
+              background
+              layout="prev, pager, next"
+            />
           </div>
         </div>
       </div>

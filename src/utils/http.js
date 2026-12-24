@@ -6,7 +6,7 @@ import router from "@/router";
 
 const httpInstance = axios.create({
   baseURL: "https://pcapi-xiaotuxian-front-devtest.itheima.net",
-  timeout: 50000,
+  timeout: 7000,
 });
 
 httpInstance.interceptors.request.use(
