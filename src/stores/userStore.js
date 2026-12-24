@@ -16,7 +16,7 @@ export const useUserStore = defineStore(
       const res = await loginAPI({ account, password });
       userInfo.value = res.result;
       // 合并购物车操作
-      mergeCartAPI(
+      await mergeCartAPI(
         cartStore.cartList.map((item) => {
           return {
             skuId: item.skuId,
@@ -25,7 +25,7 @@ export const useUserStore = defineStore(
           };
         }),
       );
-      cartStore.updateNewList();
+      await cartStore.updateNewList();
     };
     // 退出时清除用户信息action函数
     const clearUserInfo = () => {

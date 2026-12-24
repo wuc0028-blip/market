@@ -1,7 +1,13 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useUserStore } from "./userStore";
-import { insertCartAPI, findNewCartListAPI, delCartAPI } from "@/apis/cart";
+import {
+  insertCartAPI,
+  findNewCartListAPI,
+  delCartAPI,
+  updateCartAPI,
+  updateCartAllSelectedAPI,
+} from "@/apis/cart";
 export const useCartStore = defineStore(
   "cart",
   () => {
@@ -52,16 +58,24 @@ export const useCartStore = defineStore(
       cartList.value = [];
     };
     // 全选功能
-    const allCheck = (selected) => {
+    const allCheck = async (selected) => {
       // 就是把cartlist当中的每一项都设置为当前的全选框状态
       cartList.value.forEach((item) => (item.selected = selected));
+      if (isLogin.value) {
+        await updateCartAllSelectedAPI(selected);
+        await updateNewList();
+      }
     };
     // 单选功能性
-    const singleCheck = (skuId, selected) => {
+    const singleCheck = async (skuId, selected) => {
       // 通过skuId找到修改的那一项，然后把它的selected修改为传过来的selected
       const item = cartList.value.find((item) => item.skuId === skuId);
       if (item) {
         item.selected = selected;
+        if (isLogin.value) {
+          await updateCartAPI(skuId, { selected, count: item.count });
+          await updateNewList();
+        }
       }
     };
     // 购物车计算

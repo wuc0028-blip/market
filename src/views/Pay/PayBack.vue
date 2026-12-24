@@ -1,6 +1,6 @@
 <script setup>
 import { getOrderAPI } from "@/apis/pay";
-import { onMounted } from "vue";
+import { onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 const route = useRoute();
 const orderInfo = ref({});

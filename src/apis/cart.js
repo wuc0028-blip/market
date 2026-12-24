@@ -29,6 +29,26 @@ export const delCartAPI = (ids) => {
   });
 };
 
+// 修改购物车商品
+export const updateCartAPI = (skuId, data) => {
+  return request({
+    url: `/member/cart/${skuId}`,
+    method: "PUT",
+    data,
+  });
+};
+
+// 修改购物车全选状态
+export const updateCartAllSelectedAPI = (selected) => {
+  return request({
+    url: "/member/cart/selected",
+    method: "PUT",
+    data: {
+      selected,
+    },
+  });
+};
+
 // 合并购物车
 export const mergeCartAPI = (data) => {
   return request({
