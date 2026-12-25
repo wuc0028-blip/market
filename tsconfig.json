@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["src/main.ts", "src/App.vue", "src/Storefront.vue", "src/MemberWorkspace.vue", "src/ShopIcon.vue", "src/catalog.ts", "src/commerce.ts", "src/useShopNavigation.ts"]
+}

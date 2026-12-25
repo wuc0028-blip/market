@@ -1,6 +1,6 @@
 # 乐享购物 · LEXI MARKET
 
-面向生活方式电商的响应式购物体验。以 Vue 3、TypeScript 和 Vite 构建，提供商品发现、分类筛选、搜索、详情、心愿清单、购物车和演示订单。
+面向生活方式电商的响应式购物作品集。使用 Vue 3、TypeScript、Vite 和 Node.js 构建，覆盖发现商品到订单完成的演示流程。
 
 ## 本地运行
 
@@ -11,32 +11,54 @@ npm ci
 npm run dev
 ```
 
-打开终端显示的本地地址。生产构建与预览
+打开终端显示的地址。开发服务同时提供本地订单接口。
 
 ```bash
+npm test
+npm run typecheck
 npm run build
 npm run preview
 ```
 
-## 设计与交互
+预览构建时若需使用本地订单接口，先以 `VITE_LOCAL_API=true npm run build` 构建，再运行 `npm run preview`。默认静态构建使用浏览器本地数据。
 
-- 温暖中性色、深绿色和统一的圆角层级，突出商品照片与阅读顺序。
-- 支持桌面和移动端布局、键盘焦点、减少动态效果偏好。
-- 灵感助手根据用户主动选择的分类和预算实时筛选商品，采用可解释的规则推荐，未接入大模型。
-- 搜索与分类即时反馈，购物车支持数量调整，收藏与订单跨刷新保留。
-- 商品模型与分类使用 TypeScript 类型，交互由 Vue 响应式状态驱动。
+## 购物体验
 
-## 数据说明
+- 三期精选轮播、生活场景入口、14 件示例商品和分类筛选。
+- 搜索、价格与评分排序、分页加载、商品对比、收藏和最近浏览。
+- 商品详情支持数量选择、示例评价筛选和个人评价展示。
+- 购物车支持单选、全选、数量调整和按选中商品结算。
+- 会员中心支持个人资料、订单概览、地址管理和默认地址。
+- 结算包含地址确认、模拟支付、支付结果和订单详情。
+- 订单支持状态筛选、取消、模拟发货、确认收货、评价和再次购买。
+- 灵感助手支持自然语言品类与预算匹配，也可手动调整条件。当前采用本地规则，未调用大模型。
+- 支持移动端布局、键盘操作、弹层焦点管理和减少动态效果偏好。
 
-当前为作品集演示版本。商品来自 server/catalog.json。开发与预览服务提供本地订单接口，订单写入 server/.data/orders.json。收藏、购物车和订单展示记录保存在当前浏览器的 localStorage。订单不会发货或扣款，也不涉及真实账户。原有接口与页面保留在 src/apis 和 src/views，当前首页使用独立的 Storefront 实现。
+## 数据与实现
+
+- `src/Storefront.vue` 负责首页、购物车、商品详情与灵感助手。
+- `src/MemberWorkspace.vue` 负责会员、地址、结算、支付和订单页面。
+- `src/commerce.ts` 定义订单状态、地址和支付方式等类型。
+- `server/catalog.json` 是前后端共用的商品数据。
+- `server/orders.mjs` 提供订单创建与状态更新接口，订单记录保存在 `server/.data/orders.json`。
+- 个人资料、地址、购物车和订单展示记录保存在当前浏览器的 localStorage。地址不会发送到订单接口。
+- `tests/orders.test.mjs` 使用独立临时目录验证订单金额、状态变更和持久化。
+
+本项目为作品集演示。支付不会扣款，发货为模拟操作，商品评分与初始评价为示例。未接入真实账户、支付网关或物流服务。建议使用虚构地址体验流程。
+
+原小兔鲜接口和页面保留在 `src/apis` 与 `src/views`，新版使用独立的数据和页面实现。
 
 ## 发布
 
-仓库包含 GitHub Pages 工作流。将代码推送到 GitHub 的 main 分支，在仓库 Settings → Pages 中选择 GitHub Actions。随后在 Actions 查看部署结果。静态发布版本使用浏览器本地数据。若部署支持 Node 接口的服务，可在构建时设置 VITE_LOCAL_API=true；Vite 预览服务可用于本地验证接口。
+仓库包含 GitHub Pages 工作流。将代码推送到 GitHub 的 main 分支，在仓库 Settings → Pages 中选择 GitHub Actions，随后在 Actions 查看部署结果。
 
-## 图片
+GitHub Pages 仅托管静态页面，订单流程使用浏览器本地存储。需要验证 Node 订单接口时使用本地开发服务或启用接口的预览服务。
 
-商品展示图片来自 Unsplash，下载后随项目保存，运行时无需外部图片服务。图片仅用于示例，商品名称与价格为演示数据。
+## 设计参考与图片
+
+商品评价与评分筛选参考 [Amazon Buy with Prime 的评价展示说明](https://buywithprime.amazon.com/knowledge-center/reviews-from-amazon)。界面与文案为本项目设计。
+
+商品图片来自 Unsplash，已下载至 `public/images`，运行时无需外部图片服务。商品名称与价格为演示数据。
 
 - [耳机](https://images.unsplash.com/photo-1505740420928-5e560c06d30e)
 - [腕表](https://images.unsplash.com/photo-1523275335684-37898b6baf30)
@@ -44,3 +66,11 @@ npm run preview
 - [运动鞋](https://images.unsplash.com/photo-1542291026-7eec264c27ff)
 - [咖啡](https://images.unsplash.com/photo-1495474472287-4d71bcdd2085)
 - [无线耳机](https://images.unsplash.com/photo-1546435770-a3e426bf472b)
+- [键盘](https://images.unsplash.com/photo-1587829741301-dc798b83add3)
+- [相机](https://images.unsplash.com/photo-1516035069371-29a1b244cc32)
+- [绿植](https://images.unsplash.com/photo-1501004318641-b39e6451bec6)
+- [阅读灯](https://images.unsplash.com/photo-1540932239986-30128078f3c5)
+- [单肩包](https://images.unsplash.com/photo-1548036328-c9fa89d128fa)
+- [太阳镜](https://images.unsplash.com/photo-1473496169904-658ba7c44d8a)
+- [咖啡杯](https://images.unsplash.com/photo-1514228742587-6b1558fcca3d)
+- [音箱](https://images.unsplash.com/photo-1545127398-14699f92334b)

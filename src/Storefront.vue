@@ -1,72 +1,235 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import ShopIcon from './ShopIcon.vue'
+import MemberWorkspace from './MemberWorkspace.vue'
+import { useShopNavigation } from './useShopNavigation'
+import { defaultAddress, transitions, type Address, type Profile, type Order, type OrderStatus, type PaymentMethod, type Review } from './commerce'
+const { route, go } = useShopNavigation()
 import { categories, products, readSaved, type Category, type Product } from './catalog'
 const selected = ref<Category | '全部好物'>('全部好物')
 const query = ref('')
 const favorites = ref<number[]>(readSaved('lx-favorites', []))
 const cart = ref<Record<number, number>>(readSaved('lx-cart', {}))
-interface Order { id: string; items: { id: number; quantity: number }[]; total: number; date: string }
-const orders = ref<Order[]>(readSaved('lx-orders', []))
-const panel = ref<'cart' | 'favorites' | 'orders' | 'product' | 'assistant' | null>(null)
+const orders = ref<Order[]>(readSaved<Order[]>('lx-orders', []).map(o => ({ ...o, status: o.status || 'pending' })))
+const profile = ref<Profile>(readSaved('lx-profile', { name: '乐享体验者', bio: '发现喜欢的好物，享受日常生活。' }))
+const addresses = ref<Address[]>(readSaved('lx-addresses', [{ ...defaultAddress }]))
+const recent = ref<number[]>(readSaved('lx-recent', []))
+const comparison = ref<number[]>([])
+const selectedCart = ref<number[]>(Object.keys(cart.value).map(Number))
+const detailQuantity = ref(1)
+const reviewFilter = ref('all')
+const slideIndex = ref(0)
+const slides = [
+  { title: ['好物，让生活', '更有听头'], subtitle: '从一副好耳机开始，发现提升日常质感的灵感好物。', color: '#f7e6b7', product: 1, label: '声音灵感' },
+  { title: ['点亮空间', '享受居家时光'], subtitle: '用柔和的光线和自然绿意，布置你的日常角落。', color: '#dce8d8', product: 3, label: '居家灵感' },
+  { title: ['一杯咖啡', '开启好时光'], subtitle: '发现咖啡日用好物，为每一天添上一点仪式感。', color: '#ead6c0', product: 5, label: '咖啡灵感' },
+]
+const slide = computed(() => slides[slideIndex.value]!)
+const slideProduct = computed(() => products.find(p => p.id === slide.value.product)!)
+function moveSlide(delta: number) { slideIndex.value = (slideIndex.value + delta + slides.length) % slides.length }
+const selectedItems = computed(() => cartItems.value.filter(p => selectedCart.value.includes(p.id)))
+const selectedTotal = computed(() => selectedItems.value.reduce((sum, p) => sum + p.price * (cart.value[p.id] || 0), 0))
+const allSelected = computed(() => !!cartItems.value.length && cartItems.value.every(p => selectedCart.value.includes(p.id)))
+function toggleSelected(id: number) {
+  selectedCart.value = selectedCart.value.includes(id) ? selectedCart.value.filter(x => x !== id) : [...selectedCart.value, id]
+}
+function selectAll() { selectedCart.value = allSelected.value ? [] : cartItems.value.map(p => p.id) }
+
+const sort = ref('recommended')
+const visibleCount = ref(8)
+watch([selected, query, sort], () => { visibleCount.value = 8 })
+
+const panel = ref<'cart' | 'favorites' | 'orders' | 'product' | 'assistant' | 'compare' | null>(null)
 const active = ref<Product | null>(null)
 const preference = ref<Category>('数码影音')
 const budget = ref(400)
+const assistantInput = ref('')
+const messages = ref<{ role: 'user' | 'guide'; text: string }[]>([])
+function askGuide(text = assistantInput.value) {
+  const value = text.trim()
+  if (!value) return
+  const terms: Record<Category, string[]> = {
+    '数码影音': ['数码','耳机','影音','音箱','键盘','相机','电脑'],
+    '居家生活': ['居家','家居','台灯','灯','绿植','盆栽','桌面'],
+    '穿搭运动': ['穿搭','运动','鞋','腕表','包','眼镜','出行'],
+    '咖啡日用': ['咖啡','杯','手冲','日用'],
+  }
+  const match = categories.find(c => terms[c].some(t => value.includes(t)))
+  const amount = value.match(/(\d{2,5})\s*(?:元|块|以内|以下|预算)/) || value.match(/预算\s*(\d{2,5})/)
+  if (match) preference.value = match
+  if (amount) budget.value = Math.min(1500, Math.max(50, Number(amount[1])))
+  const result = products.filter(p => p.category === preference.value && p.price <= budget.value)
+  messages.value.push({ role: 'user', text: value }, {
+    role: 'guide',
+    text: match || amount
+      ? `已按${preference.value}、¥ ${budget.value} 以内筛选，找到 ${result.length} 件好物。`
+      : '可以告诉我想逛的品类和预算，例如“推荐 300 元以内的居家好物”。',
+  })
+  messages.value = messages.value.slice(-6)
+  assistantInput.value = ''
+}
+
 const recommended = computed(() => products.filter(p => p.category === preference.value && p.price <= budget.value).sort((a, b) => a.price - b.price))
 const notice = ref('')
 let timer: ReturnType<typeof setTimeout>
 function toast(message: string) { notice.value = message; clearTimeout(timer); timer = setTimeout(() => notice.value = '', 2400) }
-watch([favorites, cart, orders], () => {
+watch([favorites, cart, orders, profile, addresses, recent], () => {
   try {
     localStorage.setItem('lx-favorites', JSON.stringify(favorites.value))
     localStorage.setItem('lx-cart', JSON.stringify(cart.value))
     localStorage.setItem('lx-orders', JSON.stringify(orders.value))
+    localStorage.setItem('lx-profile', JSON.stringify(profile.value))
+    localStorage.setItem('lx-addresses', JSON.stringify(addresses.value))
+    localStorage.setItem('lx-recent', JSON.stringify(recent.value))
   } catch { toast('浏览器无法保存本地数据') }
 }, { deep: true })
-const shown = computed(() => products.filter(p => (selected.value === '全部好物' || p.category === selected.value) && (p.name + p.category + p.description).toLowerCase().includes(query.value.trim().toLowerCase())))
+const shown = computed(() => {
+  const list = products.filter(p => (selected.value === '全部好物' || p.category === selected.value) && (p.name + p.category + p.description).toLowerCase().includes(query.value.trim().toLowerCase()))
+  if (sort.value === 'price-low') list.sort((a,b) => a.price - b.price)
+  if (sort.value === 'price-high') list.sort((a,b) => b.price - a.price)
+  if (sort.value === 'rating') list.sort((a,b) => rating(b.id) - rating(a.id))
+  return list
+})
+function rating(id: number) { return [4.8, 4.7, 4.9, 4.6, 4.8, 4.7, 4.8][(id - 1) % 7] || 4.7 }
+function productReviews(p: Product) {
+  const examples = [
+    { name: '体验示例 A', stars: 5, text: p.description + '，日常使用很满意。' },
+    { name: '体验示例 B', stars: 4, text: '外观和使用体验都不错，符合预期。' },
+    { name: '体验示例 C', stars: 3, text: '整体符合需求，建议购买前确认尺寸和使用场景。' },
+  ]
+  const personal = orders.value.filter(o => o.review && o.items.some(i => i.id === p.id))
+    .map(o => ({ name: '我的评价 · ' + o.id.slice(-6), stars: o.review!.stars, text: o.review!.text }))
+  return [...personal, ...examples].filter(r => reviewFilter.value === 'all' || r.stars === Number(reviewFilter.value))
+}
+function compare(id: number) {
+  if (comparison.value.includes(id)) comparison.value = comparison.value.filter(i => i !== id)
+  else if (comparison.value.length < 3) { comparison.value.push(id); toast('已加入商品对比') }
+  else toast('最多对比 3 件商品')
+}
+function navigate(path: string) { panel.value = null; go(path) }
 const cartItems = computed(() => products.filter(p => (cart.value[p.id] || 0) > 0))
 const count = computed(() => Object.values(cart.value).reduce((a, b) => a + b, 0))
-const total = computed(() => cartItems.value.reduce((sum, p) => sum + p.price * (cart.value[p.id] || 0), 0))
 const icons: Record<Category,string> = { '数码影音':'audio', '居家生活':'home', '穿搭运动':'run', '咖啡日用':'coffee' }
+function scrollCollection() { document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' }) }
 function browse(category: Category | '全部好物') {
   selected.value = category; query.value = ''
-  document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })
+  if (route.value !== 'home') {
+    navigate('home')
+    const stop = watch(route, async value => {
+      if (value === 'home') { stop(); await nextTick(); scrollCollection() }
+    })
+  } else scrollCollection()
 }
-function home() { selected.value = '全部好物'; query.value = ''; panel.value = null; window.scrollTo({ top: 0, behavior: 'smooth' }) }
-function search() { selected.value = '全部好物'; document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' }) }
+function home() { navigate('home'); selected.value = '全部好物'; query.value = ''; panel.value = null; window.scrollTo({ top: 0, behavior: 'smooth' }) }
+function search() {
+  selected.value = '全部好物'
+  if (route.value === 'home') scrollCollection()
+  else {
+    navigate('home')
+    const stop = watch(route, async value => {
+      if (value === 'home') { stop(); await nextTick(); scrollCollection() }
+    })
+  }
+}
 function favorite(id: number) {
   if (favorites.value.includes(id)) { favorites.value = favorites.value.filter(x => x !== id); toast('已取消收藏') }
   else { favorites.value.push(id); toast('已加入心愿清单') }
 }
-function add(id: number) { cart.value[id] = Math.min((cart.value[id] || 0) + 1, 99); toast('已加入购物车') }
+function add(id: number, quantity = 1) {
+  cart.value[id] = Math.min((cart.value[id] || 0) + quantity, 99)
+  if (!selectedCart.value.includes(id)) selectedCart.value.push(id)
+  toast('已加入购物车')
+}
 function change(id: number, delta: number) {
   const n = (cart.value[id] || 0) + delta
-  if (n <= 0) delete cart.value[id]
+  if (n <= 0) { delete cart.value[id]; selectedCart.value = selectedCart.value.filter(x => x !== id) }
   else cart.value[id] = Math.min(n, 99)
 }
-function detail(p: Product) { active.value = p; panel.value = 'product' }
+function detail(p: Product) {
+  active.value = p; panel.value = 'product'; detailQuantity.value = 1; reviewFilter.value = 'all'
+  recent.value = [p.id, ...recent.value.filter(id => id !== p.id)].slice(0, 12)
+}
 const submitting = ref(false)
-async function checkout() {
-  if (!count.value || submitting.value) return
-  const items = cartItems.value.map(p => ({ id: p.id, quantity: cart.value[p.id] || 0 }))
+function saveAddress(a: Address) {
+  if (a.isDefault) addresses.value.forEach(x => x.isDefault = false)
+  const index = addresses.value.findIndex(x => x.id === a.id)
+  if (index < 0) addresses.value.push(a)
+  else addresses.value[index] = a
+  if (!addresses.value.some(x => x.isDefault) && addresses.value[0]) addresses.value[0].isDefault = true
+  toast('地址已保存')
+}
+function deleteAddress(id: string) {
+  addresses.value = addresses.value.filter(a => a.id !== id)
+  if (!addresses.value.some(a => a.isDefault) && addresses.value[0]) addresses.value[0].isDefault = true
+  toast('地址已删除')
+}
+function defaultTo(id: string) { addresses.value.forEach(a => a.isDefault = a.id === id); toast('默认地址已更新') }
+async function apiOrder(path: string, method: string, body: object): Promise<Order> {
+  const response = await fetch(import.meta.env.BASE_URL + path, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error('订单操作失败，请稍后重试')
+  return await response.json() as Order
+}
+const useApi = import.meta.env.DEV || import.meta.env.VITE_LOCAL_API === 'true'
+async function placeOrder(address: Address) {
+  if (!selectedItems.value.length || submitting.value) return
+  const items = selectedItems.value.map(p => ({ id: p.id, quantity: cart.value[p.id] || 0 }))
   submitting.value = true
   try {
-    let order: Order = { id: Date.now().toString(), items, total: total.value, date: new Date().toLocaleString('zh-CN') }
-    if (import.meta.env.DEV || import.meta.env.VITE_LOCAL_API === 'true') {
-      const response = await fetch(import.meta.env.BASE_URL + 'api/orders', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
-      })
-      if (!response.ok) throw new Error('订单保存失败，请稍后重试')
-      order = await response.json() as Order
-    }
+    const order: Order = useApi
+      ? await apiOrder('api/orders', 'POST', { items })
+      : { id: 'local-' + Date.now(), items, total: selectedTotal.value, date: new Date().toLocaleString('zh-CN'), status: 'pending' }
+    order.address = { ...address }
     orders.value.unshift(order)
-    cart.value = {}; panel.value = 'orders'; toast('演示订单已创建')
-  } catch { toast('订单保存失败，请稍后重试') }
+    items.forEach(item => { delete cart.value[item.id] })
+    selectedCart.value = selectedCart.value.filter(id => !items.some(item => item.id === id))
+    navigate('payment/' + order.id); toast('演示订单已提交')
+  } catch { toast('订单提交失败，请稍后重试') }
   finally { submitting.value = false }
 }
-function escape(e: KeyboardEvent) { if (e.key === 'Escape') panel.value = null }
-onMounted(() => window.addEventListener('keydown', escape))
-onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(timer) })
+async function updateOrder(id: string, status: OrderStatus, method?: PaymentMethod, review?: Review) {
+  const order = orders.value.find(o => o.id === id)
+  if (!order || submitting.value || !transitions[order.status || 'pending'].includes(status)) return
+  submitting.value = true
+  try {
+    if (useApi && !id.startsWith('local-') && !/^\d+$/.test(id)) {
+      const updated = await apiOrder('api/orders/' + encodeURIComponent(id), 'PATCH', { status, method, review })
+      Object.assign(order, updated)
+    } else Object.assign(order, { status, ...(method ? { method } : {}), ...(review ? { review } : {}) })
+    if (status === 'paid') navigate('receipt/' + id)
+    toast(({ paid:'模拟支付成功', shipped:'已模拟发货', received:'已确认收货', reviewed:'评价已保存', canceled:'订单已取消', pending:'订单已提交' })[status])
+  } catch { toast('订单操作失败，请稍后重试') }
+  finally { submitting.value = false }
+}
+function reorder(order: Order) {
+  order.items.forEach(item => add(item.id, item.quantity))
+  panel.value = 'cart'; toast('商品已重新加入购物车')
+}
+let previousFocus: HTMLElement | null = null
+watch(panel, async (value, previous) => {
+  if (value) {
+    if (!previous) previousFocus = document.activeElement as HTMLElement
+    document.body.style.overflow = 'hidden'
+    await nextTick()
+    document.querySelector<HTMLElement>('.drawer-head button')?.focus()
+  } else {
+    document.body.style.overflow = ''
+    if (previousFocus?.isConnected) previousFocus.focus()
+    previousFocus = null
+  }
+})
+function handleKeys(e: KeyboardEvent) {
+  if (!panel.value) return
+  if (e.key === 'Escape') { panel.value = null; return }
+  if (e.key !== 'Tab') return
+  const elements = Array.from(document.querySelectorAll<HTMLElement>('.drawer button:not(:disabled), .drawer input:not(:disabled), .drawer select:not(:disabled), .drawer textarea:not(:disabled), .drawer a[href]'))
+  const first = elements[0], last = elements[elements.length - 1]
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
+}
+onMounted(() => window.addEventListener('keydown', handleKeys))
+onUnmounted(() => { window.removeEventListener('keydown', handleKeys); document.body.style.overflow = ''; clearTimeout(timer) })
 </script>
 
 <template>
@@ -78,10 +241,11 @@ onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(
           <span>乐享购物<small>LEXI MARKET</small></span>
         </button>
         <nav class="nav" aria-label="主导航">
-          <button class="nav-current" @click="home">发现首页</button>
+          <button :class="{ 'nav-current': route === 'home' }" @click="home">发现首页</button>
           <button @click="browse('全部好物')">逛好物</button>
           <button @click="panel = 'assistant'">灵感助手</button>
-          <button @click="panel = 'orders'">我的订单</button>
+          <button :class="{ 'nav-current': route === 'orders' }" @click="navigate('orders')">我的订单</button>
+          <button :class="{ 'nav-current': route === 'account' }" @click="navigate('account')">会员中心</button>
         </nav>
         <div class="actions">
           <form class="search" @submit.prevent="search">
@@ -93,16 +257,16 @@ onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(
         </div>
       </div>
     </header>
-    <main class="main">
-      <section class="hero" aria-label="本期精选">
-        <div class="hero-photo"></div>
+    <main v-if="route === 'home'" class="main">
+      <section class="hero" aria-label="本期精选" :style="{ '--hero-color': slide.color }">
+        <div class="hero-photo" :style="{ backgroundImage: 'url(' + slideProduct.image + ')' }"></div>
         <div class="hero-content">
-          <div class="eyebrow"><span></span> 本期灵感精选 <i></i> EDIT 01</div>
-          <h1>好物，让生活<br />更有听头<span>。</span></h1>
-          <p>从一副好耳机开始，发现提升日常质感的灵感好物。</p>
-          <button class="primary" @click="detail(products[0]!)">探索本期精选 <ShopIcon name="arrow" :size="19" /></button>
+          <div class="eyebrow"><span></span> {{ slide.label }} <i></i> EDIT 0{{ slideIndex + 1 }}</div>
+          <h1>{{ slide.title[0] }}<br />{{ slide.title[1] }}<span>。</span></h1>
+          <p>{{ slide.subtitle }}</p>
+          <button class="primary" @click="detail(slideProduct)">探索本期精选 <ShopIcon name="arrow" :size="19" /></button>
         </div>
-        <div class="hero-index"><span class="dash"></span> 01 <i>/</i> 01</div>
+        <div class="hero-index"><button aria-label="上一期" @click="moveSlide(-1)">‹</button><span>0{{ slideIndex + 1 }} <i>/</i> 0{{ slides.length }}</span><button aria-label="下一期" @click="moveSlide(1)">›</button></div>
       </section>
       <section class="category-section" aria-labelledby="category-title">
         <div class="section-line"><div><div class="kicker">EXPLORE</div><h2 id="category-title">按需逛逛</h2></div><button class="text-link" @click="browse('全部好物')">查看全部 <ShopIcon name="arrow" :size="18" /></button></div>
@@ -115,12 +279,14 @@ onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(
         </div>
       </section>
       <section id="collection" class="collection">
-        <div class="section-line"><div><div class="kicker">CURATED COLLECTION</div><h2>灵感好物</h2></div><span class="result-count">{{ shown.length }} 件好物</span></div>
+        <div class="section-line"><div><div class="kicker">CURATED COLLECTION</div><h2>灵感好物</h2></div><div class="collection-tools"><span class="result-count">{{ shown.length }} 件好物</span><label>排序
+          <select v-model="sort" aria-label="商品排序"><option value="recommended">推荐排序</option><option value="price-low">价格从低到高</option><option value="price-high">价格从高到低</option><option value="rating">评分优先</option></select>
+        </label></div></div>
         <div class="filters" aria-label="商品分类">
           <button v-for="c in (['全部好物', ...categories] as const)" :key="c" :class="{ chosen: selected === c }" @click="selected = c">{{ c }}</button>
         </div>
         <div v-if="shown.length" class="products">
-          <article v-for="p in shown" :key="p.id" class="product">
+          <article v-for="p in shown.slice(0, visibleCount)" :key="p.id" class="product">
             <div class="product-image">
               <button class="image-open" :aria-label="'查看' + p.name" @click="detail(p)"><img :src="p.image" :alt="p.name" loading="lazy" /></button>
               <span class="tag">{{ p.tag }}</span>
@@ -130,24 +296,56 @@ onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(
               <div class="product-category">{{ p.category }}</div>
               <button class="product-name" @click="detail(p)">{{ p.name }}</button>
               <p>{{ p.description }}</p>
+              <div class="rating-row"><span title="示例评分">★ {{ rating(p.id).toFixed(1) }} · 示例</span><button @click="compare(p.id)">{{ comparison.includes(p.id) ? '已加入对比' : '加入对比' }}</button></div>
               <div class="price-row"><strong><small>¥</small> {{ p.price }}</strong><button class="add" :aria-label="'将' + p.name + '加入购物车'" @click="add(p.id)"><ShopIcon name="plus" :size="20" /></button></div>
             </div>
           </article>
         </div>
-        <div v-else class="empty">没有找到相关好物。试试其他关键词或分类。 <button class="text-link" @click="selected = '全部好物'; query = ''">清除筛选</button></div>
+        <div v-if="shown.length > visibleCount" class="load-more"><button class="secondary" @click="visibleCount += 8">查看更多好物 ↓</button></div>
+        <div v-if="!shown.length" class="empty">没有找到相关好物。试试其他关键词或分类。 <button class="text-link" @click="selected = '全部好物'; query = ''">清除筛选</button></div>
+      </section>
+      <section class="story-section" aria-label="生活场景精选">
+        <button class="story story-green" @click="browse('居家生活')">
+          <span class="story-copy"><small>LIVING EDIT</small><strong>理想居家角落</strong><span>发现家居好物 →</span></span>
+          <img :src="products.find(p => p.id === 9)?.image" alt="桌面绿植" />
+        </button>
+        <button class="story story-coffee" @click="browse('咖啡日用')">
+          <span class="story-copy"><small>COFFEE EDIT</small><strong>日常咖啡时光</strong><span>发现咖啡好物 →</span></span>
+          <img :src="products.find(p => p.id === 5)?.image" alt="咖啡时光" />
+        </button>
+      </section>
+      <section class="experience-strip">
+        <div><span>◇</span><strong>精选生活好物</strong><small>按场景发现商品</small></div>
+        <div><span>♡</span><strong>心愿清单</strong><small>收藏喜欢的商品</small></div>
+        <div><span>▤</span><strong>订单全程追踪</strong><small>随时查看订单进度</small></div>
+        <button @click="navigate('account')"><span>◎</span><strong>会员中心</strong><small>管理个人购物空间 →</small></button>
       </section>
     </main>
+    <MemberWorkspace v-else :route="route" :profile="profile" :addresses="addresses" :orders="orders"
+      :cart-items="selectedItems" :cart="cart" :total="selectedTotal" :favorites="favorites" :recent="recent" :busy="submitting"
+      @navigate="navigate" @save-profile="profile = $event; toast('资料已保存')" @save-address="saveAddress"
+      @delete-address="deleteAddress" @default-address="defaultTo" @place-order="placeOrder" @update-order="updateOrder"
+      @reorder="reorder" @favorites="panel = 'favorites'" @product="detail" @cart="panel = 'cart'" />
     <footer>乐享购物 <span>为日常发现好物 · 演示商城</span></footer>
+    <button v-if="comparison.length && route === 'home' && !panel" class="compare-float" @click="panel = 'compare'">对比商品 · {{ comparison.length }}/3</button>
     <Transition><div v-if="notice" class="toast" role="status">{{ notice }}</div></Transition>
     <div v-if="panel" class="overlay" @click.self="panel = null">
-      <aside class="drawer" role="dialog" aria-modal="true" :aria-label="{ cart:'购物车', favorites:'心愿清单', orders:'我的订单', product:'商品详情', assistant:'灵感助手' }[panel]">
-        <div class="drawer-head"><h2>{{ { cart:'购物车', favorites:'心愿清单', orders:'我的订单', product:'商品详情', assistant:'灵感助手' }[panel] }}</h2><button class="icon-btn" aria-label="关闭" @click="panel = null"><ShopIcon name="close" /></button></div>
+      <aside class="drawer" role="dialog" aria-modal="true" :aria-label="{ cart:'购物车', favorites:'心愿清单', orders:'我的订单', product:'商品详情', assistant:'灵感助手', compare:'商品对比' }[panel]">
+        <div class="drawer-head"><h2>{{ { cart:'购物车', favorites:'心愿清单', orders:'我的订单', product:'商品详情', assistant:'灵感助手', compare:'商品对比' }[panel] }}</h2><button class="icon-btn" aria-label="关闭" @click="panel = null"><ShopIcon name="close" /></button></div>
+        <template v-if="panel === 'compare'">
+          <p>选择最多 3 件商品，比较价格与特点。</p>
+          <div v-for="p in products.filter(x => comparison.includes(x.id))" :key="p.id" class="drawer-item"><img :src="p.image" :alt="p.name" /><div><strong>{{ p.name }}</strong><p>¥ {{ p.price }} · ★ {{ rating(p.id) }}</p><p>{{ p.description }}</p><button class="text-link" @click="compare(p.id)">移出对比</button></div></div>
+          <p v-if="!comparison.length" class="empty">请先从商品卡片加入对比。</p>
+        </template>
         <template v-if="panel === 'assistant'">
-          <div class="assistant-intro"><ShopIcon name="spark" /><p>告诉我你的偏好，我会从当前商品中筛选适合你的好物。</p></div>
+          <div class="assistant-intro"><ShopIcon name="spark" /><p>告诉我你的偏好和预算，我会从当前商品中筛选好物。此助手使用本地规则演示。</p></div>
+          <div class="guide-examples"><button v-for="example in ['推荐 300 元以内的居家好物','找 400 元以内的耳机','推荐咖啡日用']" :key="example" class="secondary" @click="askGuide(example)">{{ example }}</button></div>
+          <div class="guide-messages" aria-live="polite"><p v-for="(message, i) in messages" :key="i" :class="message.role">{{ message.text }}</p></div>
+          <form class="guide-form" @submit.prevent="askGuide()"><input v-model="assistantInput" placeholder="描述你的购物需求" aria-label="购物需求" maxlength="120" /><button class="primary">发送</button></form>
           <h3>你想逛哪个领域？</h3>
           <div class="filters"><button v-for="c in categories" :key="c" :class="{ chosen: preference === c }" @click="preference = c">{{ c }}</button></div>
           <h3>预算上限 ¥ {{ budget }}</h3>
-          <input class="budget" v-model.number="budget" type="range" min="100" max="500" step="10" aria-label="预算上限" />
+          <input class="budget" v-model.number="budget" type="range" min="50" max="1500" step="10" aria-label="预算上限" />
           <h3>为你筛选</h3>
           <p>根据分类和预算实时推荐，结果仅供参考。</p>
           <p v-if="!recommended.length" class="empty">暂时没有符合条件的商品，试试提高预算。</p>
@@ -159,12 +357,21 @@ onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(
           <img class="detail-image" :src="active.image" :alt="active.name" />
           <div class="product-category">{{ active.category }} · {{ active.tag }}</div><h2>{{ active.name }}</h2><p>{{ active.description }}</p>
           <strong class="detail-price">¥ {{ active.price }}</strong>
-          <div class="drawer-actions"><button class="primary" @click="add(active.id)">加入购物车 <ShopIcon name="cart" :size="19" /></button><button class="secondary" @click="favorite(active.id)">{{ favorites.includes(active.id) ? '取消收藏' : '收藏' }}</button></div>
+          <div class="rating-row"><span>★ {{ rating(active.id) }} · 示例评分</span><button @click="compare(active.id)">{{ comparison.includes(active.id) ? '移出对比' : '加入对比' }}</button></div>
+          <div class="sample-review"><strong>商品信息</strong><p>所属分类 · {{ active.category }}</p><p>商品特点 · {{ active.description }}</p><p>配送服务 · 演示配送流程</p></div>
+          <div class="sample-review"><strong>购物体验 · 示例评价</strong>
+            <label class="review-select">筛选评分 <select v-model="reviewFilter"><option value="all">全部</option><option value="5">5 星</option><option value="4">4 星</option><option value="3">3 星</option></select></label>
+            <div v-for="r in productReviews(active)" :key="r.name" class="review-entry"><b>{{ '★'.repeat(r.stars) }} · {{ r.name }}</b><p>{{ r.text }}</p></div>
+            <p v-if="!productReviews(active).length">暂无此评分的评价。</p>
+          </div>
+          <div class="drawer-actions"><div class="quantity"><button aria-label="减少数量" @click="detailQuantity = Math.max(1, detailQuantity - 1)">−</button>{{ detailQuantity }}<button aria-label="增加数量" @click="detailQuantity = Math.min(99, detailQuantity + 1)">+</button></div></div>
+          <div class="drawer-actions"><button class="primary" @click="add(active.id, detailQuantity)">加入购物车 <ShopIcon name="cart" :size="19" /></button><button class="secondary" @click="favorite(active.id)">{{ favorites.includes(active.id) ? '取消收藏' : '收藏' }}</button></div>
         </template>
         <template v-if="panel === 'cart'">
           <p v-if="!cartItems.length" class="empty">购物车还是空的，去发现喜欢的好物吧。</p>
-          <div v-for="p in cartItems" :key="p.id" class="drawer-item"><img :src="p.image" :alt="p.name" /><div><strong>{{ p.name }}</strong><p>¥ {{ p.price }}</p><div class="quantity"><button aria-label="减少" @click="change(p.id, -1)">−</button>{{ cart[p.id] }}<button aria-label="增加" @click="change(p.id, 1)">+</button></div></div></div>
-          <div v-if="count" class="checkout"><strong>合计 ¥ {{ total }}</strong><button class="primary" :disabled="submitting" @click="checkout">{{ submitting ? '正在创建…' : '创建演示订单' }} <ShopIcon name="arrow" :size="18" /></button><small>演示订单不会真实扣款。</small></div>
+          <label v-if="cartItems.length" class="check-all"><input type="checkbox" :checked="allSelected" @change="selectAll" /> 全选商品</label>
+          <div v-for="p in cartItems" :key="p.id" class="drawer-item"><input type="checkbox" :aria-label="'选择' + p.name" :checked="selectedCart.includes(p.id)" @change="toggleSelected(p.id)" /><img :src="p.image" :alt="p.name" /><div><strong>{{ p.name }}</strong><p>¥ {{ p.price }}</p><div class="quantity"><button aria-label="减少" @click="change(p.id, -1)">−</button>{{ cart[p.id] }}<button aria-label="增加" @click="change(p.id, 1)">+</button></div></div></div>
+          <div v-if="count" class="checkout"><strong>已选合计 ¥ {{ selectedTotal }}</strong><button class="primary" :disabled="!selectedItems.length" @click="navigate('checkout')">去结算 <ShopIcon name="arrow" :size="18" /></button><small>演示订单不会真实扣款。</small></div>
         </template>
         <template v-if="panel === 'favorites'">
           <p v-if="!favorites.length" class="empty">心愿清单还是空的。</p>
@@ -180,9 +387,9 @@ onUnmounted(() => { window.removeEventListener('keydown', escape); clearTimeout(
 </template>
 
 <style>
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f6f2;color:#222b25;font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer;border:0;background:none;color:inherit}button:focus-visible,input:focus-visible{outline:3px solid #ba7430;outline-offset:3px}.header{background:#fff;border-bottom:1px solid #e8e7e0}.header-inner{max-width:1440px;margin:auto;min-height:82px;padding:0 5%;display:flex;align-items:center;gap:45px}.brand{display:flex;align-items:center;gap:11px;text-align:left;font-weight:850;font-size:24px;letter-spacing:-1px;white-space:nowrap;line-height:1.1}.brand-mark{width:43px;height:43px;display:grid;place-items:center;color:#fff;background:#244b3c;border-radius:14px}.brand small{display:block;font-size:9px;letter-spacing:2.2px;font-weight:700;color:#61746a;margin-top:5px}.nav,.actions,.search,.section-line,.price-row,.drawer-head,.drawer-actions{display:flex;align-items:center}.nav{gap:27px;align-self:stretch}.nav button{font-size:15px;color:#657067;white-space:nowrap;position:relative}.nav .nav-current{color:#244b3c;font-weight:700}.nav-current:after{content:"";position:absolute;bottom:0;left:12%;right:12%;height:3px;background:#315a46;border-radius:4px}.actions{margin-left:auto;gap:12px}.search{background:#f3f3ef;border:1px solid #e7e8e0;border-radius:24px;padding:0 12px;height:42px;gap:7px}.search button{padding:0;display:grid;place-items:center;color:#56645b}.search input{border:0;background:transparent;width:150px;font-size:14px;outline:none}.icon-btn{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}.icon-btn:hover,.secondary:hover{background:#e8ede7}.cart-btn{position:relative}.cart-btn b{position:absolute;top:0;right:0;background:#b84e2b;color:white;border-radius:12px;font-size:10px;padding:2px 5px}.main{max-width:1440px;margin:auto;padding:28px 5% 64px}.hero{height:clamp(330px,31vw,435px);border-radius:26px;overflow:hidden;position:relative;background:#f4dfa4;isolation:isolate}.hero-photo{position:absolute;inset:0 0 0 43%;background:url('/images/headphones.jpg') center 51% / cover no-repeat;z-index:-1}.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#f7e6b7 0%,#f7e6b7 37%,rgba(247,230,183,.96) 43%,rgba(247,230,183,0) 59%);z-index:-1}.hero-content{height:100%;padding:32px 4.1%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}.eyebrow,.kicker,.product-category,.result-count{font-weight:700}.eyebrow{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:1px;color:#604d24}.eyebrow span{width:8px;height:8px;background:#a75d26;border-radius:50%}.eyebrow i{height:13px;width:1px;background:#9d8854}.hero h1{font-size:clamp(39px,4.3vw,68px);line-height:1.14;letter-spacing:-.06em;margin:17px 0 10px;color:#273529;font-weight:850}.hero h1 span{color:#a85927}.hero p{font-size:clamp(14px,1.2vw,18px);color:#5b5136;margin:0 0 22px;line-height:1.7}.primary{background:#244b3c;color:#fff;border-radius:30px;padding:13px 21px;display:inline-flex;align-items:center;justify-content:center;gap:13px;font-weight:650;transition:background .2s,transform .2s}.primary:hover{background:#35634d;transform:translateY(-1px)}.hero-index{position:absolute;right:23px;bottom:18px;color:#fff;background:#253629a8;border-radius:20px;padding:7px 12px;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}.hero-index i{font-style:normal;opacity:.65}.dash{width:20px;height:2px;background:#fff}.category-section,.collection{margin-top:34px}.section-line{justify-content:space-between;margin-bottom:16px;gap:12px}.kicker{font-size:10px;letter-spacing:2.1px;color:#65796a;margin-bottom:5px}h2{font-size:29px;letter-spacing:-1px;line-height:1.2;margin:0;font-weight:800}.text-link{display:inline-flex;align-items:center;gap:7px;color:#315842;font-weight:650;font-size:14px}.categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.category{background:#fff;border:1px solid #e7e7df;border-radius:17px;padding:15px;display:flex;align-items:center;text-align:left;gap:12px;transition:transform .2s,border-color .2s}.category:hover,.product:hover{border-color:#a5b5a6;transform:translateY(-2px)}.cat-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:15px;flex-shrink:0}.tone-0{background:#e0e9df;color:#38604a}.tone-1{background:#f5e4cd;color:#8c5b2e}.tone-2{background:#e8e4f3;color:#615280}.tone-3{background:#f1dfd9;color:#8f5042}.category strong,.category small{display:block}.category strong{font-size:17px}.category small{font-size:12px;color:#788078;margin-top:4px}.cat-arrow{margin-left:auto;color:#89958a;flex-shrink:0}.result-count{font-size:13px;color:#748075}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:17px}.filters button,.secondary{border:1px solid #dce0d7;border-radius:24px;padding:8px 16px;background:#fff;font-size:14px}.filters .chosen{background:#294f3e;color:white;border-color:#294f3e}.products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.product{background:#fff;border:1px solid #e5e6de;border-radius:19px;overflow:hidden;transition:transform .2s,border-color .2s}.product-image{position:relative;aspect-ratio:1.38;background:#e6e4db;overflow:hidden}.image-open{padding:0;width:100%;height:100%;display:block}.image-open img{width:100%;height:100%;object-fit:cover;transition:transform .35s}.product:hover img{transform:scale(1.035)}.tag{position:absolute;top:12px;left:12px;background:#fffdf1e8;color:#514c32;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700;pointer-events:none}.favorite{position:absolute;right:11px;top:11px;width:33px;height:33px;border-radius:50%;background:#fff;display:grid;place-items:center}.liked{color:#b84e2b}.liked svg{fill:#f5d2c5}.product-info{padding:15px 17px 17px}.product-category{font-size:11px;color:#68816d;letter-spacing:.6px}.product-name{display:block;text-align:left;font-size:19px;font-weight:750;padding:0;margin:5px 0}.product-info p,.drawer p{font-size:13px;color:#69736b;margin:4px 0 12px}.price-row{justify-content:space-between}.price-row strong,.detail-price{font-size:24px;color:#9d4828}.price-row small{font-size:15px}.add{width:34px;height:34px;border-radius:50%;background:#e8eee7;color:#244b3c;display:grid;place-items:center}.add:hover{background:#d3e1d3}footer{border-top:1px solid #e0e2d9;padding:22px 5%;color:#315440;font-weight:750}footer span{font-size:12px;color:#788078;font-weight:400;margin-left:12px}.overlay{position:fixed;inset:0;background:#17251d66;z-index:10;display:flex;justify-content:flex-end}.drawer{width:min(440px,100%);height:100%;overflow:auto;background:#fff;padding:24px;box-shadow:-10px 0 40px #18251b22}.drawer-head{justify-content:space-between;margin-bottom:20px}.drawer-head h2{font-size:25px}.detail-image{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:16px;margin-bottom:20px}.drawer-actions{gap:10px;margin-top:20px}.drawer-item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #e6e8e1}.drawer-item img{width:80px;height:72px;object-fit:cover;border-radius:10px}.quantity{display:flex;gap:10px;align-items:center}.quantity button{border:1px solid #ddd;border-radius:50%;width:25px;height:25px}.checkout,.order{display:grid;gap:12px;padding:18px 0}.checkout small{color:#69736b}.empty{padding:28px;background:#fff;border:1px dashed #cbd3c8;border-radius:16px;color:#68736a}.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:20;background:#244b3c;color:white;padding:11px 20px;border-radius:24px;box-shadow:0 4px 18px #203c3433}.v-enter-active,.v-leave-active{transition:opacity .2s}.v-enter-from,.v-leave-to{opacity:0}
-.assistant-intro{display:flex;align-items:flex-start;gap:12px;background:#e8eee7;border-radius:16px;padding:16px;color:#315842}.assistant-intro svg{flex-shrink:0}.assistant-intro p{margin:0;line-height:1.6}.budget{width:100%;accent-color:#244b3c} h3{margin:24px 0 12px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f6f2;color:#222b25;font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer;border:0;background:none;color:inherit}button:focus-visible,input:focus-visible{outline:3px solid #ba7430;outline-offset:3px}.header{background:#fff;border-bottom:1px solid #e8e7e0}.header-inner{max-width:1440px;margin:auto;min-height:82px;padding:0 5%;display:flex;align-items:center;gap:45px}.brand{display:flex;align-items:center;gap:11px;text-align:left;font-weight:850;font-size:24px;letter-spacing:-1px;white-space:nowrap;line-height:1.1}.brand-mark{width:43px;height:43px;display:grid;place-items:center;color:#fff;background:#244b3c;border-radius:14px}.brand small{display:block;font-size:9px;letter-spacing:2.2px;font-weight:700;color:#61746a;margin-top:5px}.nav,.actions,.search,.section-line,.price-row,.drawer-head,.drawer-actions{display:flex;align-items:center}.nav{gap:27px;align-self:stretch}.nav button{font-size:15px;color:#657067;white-space:nowrap;position:relative}.nav .nav-current{color:#244b3c;font-weight:700}.nav-current:after{content:"";position:absolute;bottom:0;left:12%;right:12%;height:3px;background:#315a46;border-radius:4px}.actions{margin-left:auto;gap:12px}.search{background:#f3f3ef;border:1px solid #e7e8e0;border-radius:24px;padding:0 12px;height:42px;gap:7px}.search button{padding:0;display:grid;place-items:center;color:#56645b}.search input{border:0;background:transparent;width:150px;font-size:14px;outline:none}.icon-btn{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}.icon-btn:hover,.secondary:hover{background:#e8ede7}.cart-btn{position:relative}.cart-btn b{position:absolute;top:0;right:0;background:#b84e2b;color:white;border-radius:12px;font-size:10px;padding:2px 5px}.main{max-width:1440px;margin:auto;padding:28px 5% 64px}.hero{height:clamp(280px,26vw,370px);border-radius:26px;overflow:hidden;position:relative;background:var(--hero-color,#f7e6b7);isolation:isolate}.hero-photo{position:absolute;inset:0 0 0 43%;background-position:center 51%;background-size:cover;background-repeat:no-repeat;z-index:-1}.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--hero-color) 0%,var(--hero-color) 37%,color-mix(in srgb,var(--hero-color) 96%,transparent) 43%,transparent 59%);z-index:-1}.hero-content{height:100%;padding:32px 4.1%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}.eyebrow,.kicker,.product-category,.result-count{font-weight:700}.eyebrow{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:1px;color:#604d24}.eyebrow span{width:8px;height:8px;background:#a75d26;border-radius:50%}.eyebrow i{height:13px;width:1px;background:#9d8854}.hero h1{font-size:clamp(39px,4.3vw,68px);line-height:1.14;letter-spacing:-.06em;margin:17px 0 10px;color:#273529;font-weight:850}.hero h1 span{color:#a85927}.hero p{font-size:clamp(14px,1.2vw,18px);color:#5b5136;margin:0 0 22px;line-height:1.7}.primary{background:#244b3c;color:#fff;border-radius:30px;padding:13px 21px;display:inline-flex;align-items:center;justify-content:center;gap:13px;font-weight:650;transition:background .2s,transform .2s}.primary:hover{background:#35634d;transform:translateY(-1px)}.hero-index{position:absolute;right:23px;bottom:18px;color:#fff;background:#253629a8;border-radius:20px;padding:7px 12px;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}.hero-index i{font-style:normal;opacity:.65}.dash{width:20px;height:2px;background:#fff}.category-section,.collection{margin-top:34px}.section-line{justify-content:space-between;margin-bottom:16px;gap:12px}.kicker{font-size:10px;letter-spacing:2.1px;color:#65796a;margin-bottom:5px}h2{font-size:29px;letter-spacing:-1px;line-height:1.2;margin:0;font-weight:800}.text-link{display:inline-flex;align-items:center;gap:7px;color:#315842;font-weight:650;font-size:14px}.categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.category{background:#fff;border:1px solid #e7e7df;border-radius:17px;padding:15px;display:flex;align-items:center;text-align:left;gap:12px;transition:transform .2s,border-color .2s}.category:hover,.product:hover{border-color:#a5b5a6;transform:translateY(-2px)}.cat-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:15px;flex-shrink:0}.tone-0{background:#e0e9df;color:#38604a}.tone-1{background:#f5e4cd;color:#8c5b2e}.tone-2{background:#e8e4f3;color:#615280}.tone-3{background:#f1dfd9;color:#8f5042}.category strong,.category small{display:block}.category strong{font-size:17px}.category small{font-size:12px;color:#788078;margin-top:4px}.cat-arrow{margin-left:auto;color:#89958a;flex-shrink:0}.result-count{font-size:13px;color:#748075}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:17px}.filters button,.secondary{border:1px solid #dce0d7;border-radius:24px;padding:8px 16px;background:#fff;font-size:14px}.filters .chosen{background:#294f3e;color:white;border-color:#294f3e}.products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.product{background:#fff;border:1px solid #e5e6de;border-radius:19px;overflow:hidden;transition:transform .2s,border-color .2s}.product-image{position:relative;aspect-ratio:1.38;background:#e6e4db;overflow:hidden}.image-open{padding:0;width:100%;height:100%;display:block}.image-open img{width:100%;height:100%;object-fit:cover;transition:transform .35s}.product:hover img{transform:scale(1.035)}.tag{position:absolute;top:12px;left:12px;background:#fffdf1e8;color:#514c32;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700;pointer-events:none}.favorite{position:absolute;right:11px;top:11px;width:33px;height:33px;border-radius:50%;background:#fff;display:grid;place-items:center}.liked{color:#b84e2b}.liked svg{fill:#f5d2c5}.product-info{padding:15px 17px 17px}.product-category{font-size:11px;color:#68816d;letter-spacing:.6px}.product-name{display:block;text-align:left;font-size:19px;font-weight:750;padding:0;margin:5px 0}.product-info p,.drawer p{font-size:13px;color:#69736b;margin:4px 0 12px}.price-row{justify-content:space-between}.price-row strong,.detail-price{font-size:24px;color:#9d4828}.price-row small{font-size:15px}.add{width:34px;height:34px;border-radius:50%;background:#e8eee7;color:#244b3c;display:grid;place-items:center}.add:hover{background:#d3e1d3}footer{border-top:1px solid #e0e2d9;padding:22px 5%;color:#315440;font-weight:750}footer span{font-size:12px;color:#788078;font-weight:400;margin-left:12px}.overlay{position:fixed;inset:0;background:#17251d66;z-index:10;display:flex;justify-content:flex-end}.drawer{width:min(440px,100%);height:100%;overflow:auto;background:#fff;padding:24px;box-shadow:-10px 0 40px #18251b22}.drawer-head{justify-content:space-between;margin-bottom:20px}.drawer-head h2{font-size:25px}.detail-image{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:16px;margin-bottom:20px}.drawer-actions{gap:10px;margin-top:20px}.drawer-item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #e6e8e1}.drawer-item img{width:80px;height:72px;object-fit:cover;border-radius:10px}.quantity{display:flex;gap:10px;align-items:center}.quantity button{border:1px solid #ddd;border-radius:50%;width:25px;height:25px}.checkout,.order{display:grid;gap:12px;padding:18px 0}.checkout small{color:#69736b}.empty{padding:28px;background:#fff;border:1px dashed #cbd3c8;border-radius:16px;color:#68736a}.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:20;background:#244b3c;color:white;padding:11px 20px;border-radius:24px;box-shadow:0 4px 18px #203c3433}.v-enter-active,.v-leave-active{transition:opacity .2s}.v-enter-from,.v-leave-to{opacity:0}
+.story-section{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}.story{position:relative;display:flex;overflow:hidden;border-radius:20px;min-height:150px;text-align:left;isolation:isolate}.story-green{background:#dbe8d9}.story-coffee{background:#eddbcb}.story-copy{display:grid;align-content:center;gap:6px;position:relative;z-index:1;padding:20px;width:62%;color:#294536}.story-copy small{font-size:10px;letter-spacing:1.8px;font-weight:700}.story-copy strong{font-size:clamp(19px,2vw,28px);letter-spacing:-1px}.story-copy span{font-size:13px;font-weight:600}.story img{position:absolute;inset:0 0 0 54%;width:46%;height:100%;object-fit:cover;z-index:-1}.story:hover img{filter:brightness(1.06)}.load-more{text-align:center;margin:24px 0}.guide-examples{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.guide-examples button{font-size:12px;padding:7px 10px}.guide-messages p{padding:10px 13px;border-radius:13px;background:#edf1e9;line-height:1.5}.guide-messages .user{background:#f4e8d2;margin-left:30px;color:#51412b}.guide-form{display:flex;gap:8px}.guide-form input{flex:1;min-width:0;border:1px solid #d5ddd1;border-radius:20px;padding:9px 12px}.guide-form .primary{padding:9px 15px}.hero-index button{color:white;font-size:22px;line-height:1;padding:0 4px}.check-all,.drawer-item>input{accent-color:#244b3c}.check-all{display:flex;align-items:center;gap:8px}.review-select{display:block;font-size:12px;margin:10px 0;color:#69776b}.review-select select{padding:5px;border:1px solid #dce1d7;border-radius:8px}.review-entry{border-top:1px solid #dce1d7;padding:8px 0;font-size:13px}.collection-tools,.rating-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.collection-tools label{font-size:13px;color:#69776b}.collection-tools select{border:1px solid #dce1d7;border-radius:20px;background:white;padding:7px 12px;color:#315842;font:inherit}.rating-row{justify-content:space-between;margin:8px 0;font-size:13px;color:#9c5626}.rating-row button{font-size:12px;color:#315842;text-decoration:underline}.sample-review{background:#f4f6f0;padding:15px;border-radius:14px;margin-top:16px}.compare-float{position:fixed;right:20px;bottom:20px;background:#244b3c;color:white;border-radius:24px;padding:12px 18px;z-index:5;box-shadow:0 4px 18px #203c3433}.experience-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:34px;background:#e8ede4;border-radius:22px;padding:20px}.experience-strip div,.experience-strip button{display:grid;gap:4px;text-align:left;padding:8px;color:#315842}.experience-strip span{font-size:25px}.experience-strip small{color:#69776b}.assistant-intro{display:flex;align-items:flex-start;gap:12px;background:#e8eee7;border-radius:16px;padding:16px;color:#315842}.assistant-intro svg{flex-shrink:0}.assistant-intro p{margin:0;line-height:1.6}.budget{width:100%;accent-color:#244b3c} h3{margin:24px 0 12px}
 @media(max-width:900px){.header-inner{gap:20px}.nav{gap:12px}.search input{width:110px}.categories{grid-template-columns:repeat(2,1fr)}.products{grid-template-columns:repeat(2,1fr)}.cat-arrow{display:none}}
-@media(max-width:650px){.header-inner{padding:12px 4%;flex-wrap:wrap;gap:10px}.brand{font-size:20px}.brand-mark{width:36px;height:36px}.nav{order:3;width:100%;height:34px;justify-content:space-around}.actions{gap:2px}.search{height:35px;padding:0 8px}.search input{width:85px;font-size:12px}.icon-btn{width:34px;height:34px}.main{padding:16px 4% 40px}.hero{height:325px;border-radius:19px}.hero-photo{inset:0 0 0 35%}.hero:after{background:linear-gradient(90deg,#f7e6b7 0%,#f7e6b7ee 39%,#f7e6b733 75%)}.hero-content{padding:20px}.hero h1{font-size:38px}.hero p{max-width:230px;font-size:13px}.hero-index{bottom:10px;right:10px}.category{padding:10px;gap:8px}.cat-icon{width:37px;height:37px;border-radius:11px}.category strong{font-size:14px}.category small{font-size:10px}.categories,.products{gap:9px}.product-info{padding:11px}.product-name{font-size:16px}.product-info p{font-size:11px}.tag{top:7px;left:7px;padding:3px 6px}.favorite{top:7px;right:7px;width:27px;height:27px}h2{font-size:24px}.filters button{padding:6px 10px;font-size:12px}}
+@media(max-width:650px){.story-section{grid-template-columns:1fr;gap:10px}.story{min-height:120px}.story-copy{padding:15px}.experience-strip{grid-template-columns:repeat(2,1fr)}.collection-tools{justify-content:flex-end}.nav{overflow-x:auto}.nav button{font-size:13px}.header-inner{padding:12px 4%;flex-wrap:wrap;gap:10px}.brand{font-size:20px}.brand-mark{width:36px;height:36px}.nav{order:3;width:100%;height:34px;justify-content:space-around}.actions{gap:2px}.search{height:35px;padding:0 8px}.search input{width:85px;font-size:12px}.icon-btn{width:34px;height:34px}.main{padding:16px 4% 40px}.hero{height:325px;border-radius:19px}.hero-photo{inset:0 0 0 35%}.hero:after{background:linear-gradient(90deg,var(--hero-color) 0%,color-mix(in srgb,var(--hero-color) 93%,transparent) 39%,color-mix(in srgb,var(--hero-color) 20%,transparent) 75%)}.hero-content{padding:20px}.hero h1{font-size:38px}.hero p{max-width:230px;font-size:13px}.hero-index{bottom:10px;right:10px}.category{padding:10px;gap:8px}.cat-icon{width:37px;height:37px;border-radius:11px}.category strong{font-size:14px}.category small{font-size:10px}.categories,.products{gap:9px}.product-info{padding:11px}.product-name{font-size:16px}.product-info p{font-size:11px}.tag{top:7px;left:7px;padding:3px 6px}.favorite{top:7px;right:7px;width:27px;height:27px}h2{font-size:24px}.filters button{padding:6px 10px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 </style>

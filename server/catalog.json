@@ -52,5 +52,77 @@
     "price": 359,
     "image": "images/audio.jpg",
     "tag": "新品"
+  },
+  {
+    "id": 7,
+    "name": "触感机械键盘",
+    "description": "安静敲击 · 紧凑布局",
+    "category": "数码影音",
+    "price": 299,
+    "image": "images/keyboard.jpg",
+    "tag": "办公推荐"
+  },
+  {
+    "id": 8,
+    "name": "复古数码相机",
+    "description": "随身记录 · 复古造型",
+    "category": "数码影音",
+    "price": 1299,
+    "image": "images/camera.jpg",
+    "tag": "新品"
+  },
+  {
+    "id": 9,
+    "name": "绿意桌面盆栽",
+    "description": "自然绿意 · 桌面点缀",
+    "category": "居家生活",
+    "price": 79,
+    "image": "images/plant.jpg",
+    "tag": "生活灵感"
+  },
+  {
+    "id": 10,
+    "name": "暖光阅读灯",
+    "description": "可调灯臂 · 伴读时光",
+    "category": "居家生活",
+    "price": 239,
+    "image": "images/light.jpg",
+    "tag": "人气好物"
+  },
+  {
+    "id": 11,
+    "name": "轻旅单肩包",
+    "description": "柔软质感 · 日常收纳",
+    "category": "穿搭运动",
+    "price": 299,
+    "image": "images/bag.jpg",
+    "tag": "编辑精选"
+  },
+  {
+    "id": 12,
+    "name": "晴日太阳镜",
+    "description": "轻盈镜架 · 户外出行",
+    "category": "穿搭运动",
+    "price": 159,
+    "image": "images/glasses.jpg",
+    "tag": "新品"
+  },
+  {
+    "id": 13,
+    "name": "陶瓷咖啡杯",
+    "description": "温润釉面 · 握感舒适",
+    "category": "咖啡日用",
+    "price": 69,
+    "image": "images/mug.jpg",
+    "tag": "热卖"
+  },
+  {
+    "id": 14,
+    "name": "桌面无线音箱",
+    "description": "饱满音色 · 桌面听音",
+    "category": "数码影音",
+    "price": 499,
+    "image": "images/speaker.jpg",
+    "tag": "精选"
   }
 ]
