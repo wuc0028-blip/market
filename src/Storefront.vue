@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import ShopIcon from './ShopIcon.vue'
+import FavoriteHeart from './FavoriteHeart.vue'
 import MemberWorkspace from './MemberWorkspace.vue'
 import ProductExperience from './ProductExperience.vue'
 import GuideShelf from './GuideShelf.vue'
@@ -429,7 +430,7 @@ onUnmounted(() => {
             <div class="product-image">
               <button class="image-open" :aria-label="'查看' + p.name" @click="detail(p)"><img :src="p.image" :alt="p.name" loading="lazy" /></button>
               <span class="tag">{{ p.tag }}</span>
-              <button class="favorite" :class="{ liked: favorites.includes(p.id) }" :aria-label="favorites.includes(p.id) ? '取消收藏' : '收藏商品'" @click="favorite(p.id)"><ShopIcon name="heart" :size="19" /></button>
+              <FavoriteHeart class="favorite-position" variant="card" :active="favorites.includes(p.id)" :name="p.name" @toggle="favorite(p.id)" />
             </div>
             <div class="product-info">
               <div class="product-category">{{ p.category }}</div>

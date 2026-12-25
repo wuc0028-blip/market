@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import ShopIcon from './ShopIcon.vue'
+import FavoriteHeart from './FavoriteHeart.vue'
 import { products, type Product, type Category } from './catalog'
 import { productEditorial } from './shoppingContent'
 const props = defineProps<{
@@ -94,7 +95,7 @@ onUnmounted(() => { window.removeEventListener('scroll', track); cancelAnimation
           </div></div>
           <button class="primary detail-add" @click="emit('add', product.id, quantity)">加入购物车 <ShopIcon name="bag" :size="18" /></button>
           <div class="detail-utilities">
-            <button @click="emit('favorite', product.id)"><ShopIcon name="heart" :size="18" />{{ favorite ? '取消收藏' : '收藏' }}</button>
+            <FavoriteHeart :active="favorite" :name="product.name" @toggle="emit('favorite', product.id)" />
             <button @click="emit('compare', product.id)"><ShopIcon name="grid" :size="18" />{{ compared ? '移出对比' : '加入对比' }}</button>
           </div>
         </div>
