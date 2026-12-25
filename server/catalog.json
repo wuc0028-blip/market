@@ -124,5 +124,104 @@
     "price": 499,
     "image": "images/speaker.jpg",
     "tag": "精选"
+  },
+  {
+    "id": 15,
+    "name": "轻办公一体机",
+    "description": "简洁屏幕 · 桌面工作",
+    "category": "数码影音",
+    "price": 4299,
+    "image": "images/monitor.jpg",
+    "tag": "桌面精选"
+  },
+  {
+    "id": 16,
+    "name": "轻触无线鼠标",
+    "description": "轻盈握持 · 桌面操作",
+    "category": "数码影音",
+    "price": 129,
+    "image": "images/mouse.jpg",
+    "tag": "办公推荐"
+  },
+  {
+    "id": 17,
+    "name": "随行平板",
+    "description": "便携屏幕 · 阅读影音",
+    "category": "数码影音",
+    "price": 2199,
+    "image": "images/tablet.jpg",
+    "tag": "新品"
+  },
+  {
+    "id": 18,
+    "name": "北欧木质高脚凳",
+    "description": "简约线条 · 灵活摆放",
+    "category": "居家生活",
+    "price": 199,
+    "image": "images/chair.jpg",
+    "tag": "生活灵感"
+  },
+  {
+    "id": 19,
+    "name": "绒面双人沙发",
+    "description": "柔软坐感 · 客厅休憩",
+    "category": "居家生活",
+    "price": 2699,
+    "image": "images/sofa.jpg",
+    "tag": "居家精选"
+  },
+  {
+    "id": 20,
+    "name": "简约工作书桌",
+    "description": "清爽桌面 · 居家办公",
+    "category": "居家生活",
+    "price": 799,
+    "image": "images/desk.jpg",
+    "tag": "办公推荐"
+  },
+  {
+    "id": 21,
+    "name": "轻旅双肩包",
+    "description": "双肩背负 · 日常通勤",
+    "category": "穿搭运动",
+    "price": 259,
+    "image": "images/backpack.jpg",
+    "tag": "通勤推荐"
+  },
+  {
+    "id": 22,
+    "name": "纯白休闲运动鞋",
+    "description": "简洁鞋身 · 日常搭配",
+    "category": "穿搭运动",
+    "price": 369,
+    "image": "images/sneakers.jpg",
+    "tag": "穿搭精选"
+  },
+  {
+    "id": 23,
+    "name": "现萃拉花拿铁",
+    "description": "浓郁奶香 · 午后咖啡",
+    "category": "咖啡日用",
+    "price": 32,
+    "image": "images/latte.jpg",
+    "tag": "午后灵感"
+  },
+  {
+    "id": 24,
+    "name": "日常烘焙咖啡豆",
+    "description": "烘焙香气 · 自由冲煮",
+    "category": "咖啡日用",
+    "price": 98,
+    "image": "images/coffee-beans.jpg",
+    "tag": "人气好物"
+  },
+  {
+    "id": 25,
+    "name": "咖啡曲奇组合",
+    "description": "香醇热饮 · 酥脆曲奇",
+    "category": "咖啡日用",
+    "price": 49,
+    "image": "images/coffee-cookies.jpg",
+    "tag": "下午茶选"
   }
 ]

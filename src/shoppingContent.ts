@@ -1,3 +1,5 @@
+import { additionalEditorial } from './additionalEditorial'
+
 export interface ProductEditorial {
   fit: string
   consideration: string
@@ -7,6 +9,7 @@ export interface ProductEditorial {
 
 // Illustrative catalog specifications for the portfolio demo.
 export const productEditorial: Record<number, ProductEditorial> = {
+  ...additionalEditorial,
   1: {
     fit: '适合在桌前长时间聆听、希望耳罩覆盖耳部的用户。',
     consideration: '头戴式耳机需要收纳空间。经常随身携带时，可同时比较轻便入耳款。',

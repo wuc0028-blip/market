@@ -30,6 +30,8 @@ npm run preview
 
 ## 购物体验
 
+商品目录包含 25 件演示商品，覆盖数码影音、居家生活、穿搭运动和咖啡日用。新增商品支持搜索、收藏、对比、购物车和订单流程。
+
 - 全幅产品主视觉、三期精选轮播、触屏滑动、生活场景入口和分类筛选。
 - 毛玻璃固定导航、展开式搜索与实时建议，支持 Ctrl / ⌘ K。
 - 独立商品展示页提供图片缩放、页内导航、滚动定位和评价筛选。
@@ -54,6 +56,7 @@ npm run preview
 - `src/Storefront.vue` 负责首页、购物车与灵感助手。
 - `src/ProductExperience.vue` 负责商品展示与页内导航。
 - `src/shoppingContent.ts` 保存原创指南、商品建议和演示规格。
+- `src/additionalEditorial.ts` 保存扩展商品的选购建议、规格和问答。
 - `src/GuideExperience.vue`、`src/GuideShelf.vue` 提供指南阅读与首页入口。
 - `src/SceneShowcase.vue`、`src/SceneBundle.vue` 提供场景搭配和组合购买交互。
 - `src/DiscoveryShelf.vue`、`src/CompareExperience.vue` 提供本地推荐与商品对比。
@@ -102,3 +105,10 @@ GitHub Pages 仅托管静态页面，订单流程使用浏览器本地存储。�
 - [太阳镜](https://images.unsplash.com/photo-1473496169904-658ba7c44d8a)
 - [咖啡杯](https://images.unsplash.com/photo-1514228742587-6b1558fcca3d)
 - [音箱](https://images.unsplash.com/photo-1545127398-14699f92334b)
+
+扩展商品配图同样来自 Unsplash
+
+- [一体机](https://images.unsplash.com/photo-1527443224154-c4a3942d3acf) · [鼠标](https://images.unsplash.com/photo-1527814050087-3793815479db) · [平板](https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0)
+- [高脚凳](https://images.unsplash.com/photo-1503602642458-232111445657) · [沙发](https://images.unsplash.com/photo-1555041469-a586c61ea9bc) · [书桌](https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd)
+- [双肩包](https://images.unsplash.com/photo-1553062407-98eeb64c6a62) · [休闲鞋](https://images.unsplash.com/photo-1608231387042-66d1773070a5)
+- [拿铁](https://images.unsplash.com/photo-1541167760496-1628856ab772) · [咖啡豆](https://images.unsplash.com/photo-1447933601403-0c6688de566e) · [咖啡曲奇](https://images.unsplash.com/photo-1544787219-7f47ccb76574)

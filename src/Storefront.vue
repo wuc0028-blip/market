@@ -108,8 +108,8 @@ function toggleSelected(id: number) {
 function selectAll() { selectedCart.value = allSelected.value ? [] : cartItems.value.map(p => p.id) }
 
 const sort = ref('recommended')
-const visibleCount = ref(8)
-watch([selected, query, sort, priceBand], () => { visibleCount.value = 8 })
+const visibleCount = ref(12)
+watch([selected, query, sort, priceBand], () => { visibleCount.value = 12 })
 
 const panel = ref<'cart' | 'favorites' | 'orders' | 'assistant' | null>(null)
 const routeGuide = computed(() => route.value.startsWith('guide/') ? guides.find(g => g.id === route.value.split('/')[1]) : undefined)
@@ -159,6 +159,11 @@ watch([favorites, cart, orders, profile, addresses, recent, questions], () => {
 }, { deep: true })
 const shown = computed(() => {
   const list = products.filter(p => (priceBand.value === 'all' || (priceBand.value === '500+' ? p.price >= 500 : p.price <= Number(priceBand.value))) && (selected.value === '全部好物' || p.category === selected.value) && (p.name + p.category + p.description).toLowerCase().includes(query.value.trim().toLowerCase()))
+  const featuredOrder = [1, 3, 21, 24, 16, 19, 8, 23, 17, 20, 22, 13]
+  if (sort.value === 'recommended') {
+    const rank = (id: number) => featuredOrder.includes(id) ? featuredOrder.indexOf(id) : featuredOrder.length + id
+    list.sort((a,b) => rank(a.id) - rank(b.id))
+  }
   if (sort.value === 'price-low') list.sort((a,b) => a.price - b.price)
   if (sort.value === 'price-high') list.sort((a,b) => b.price - a.price)
   if (sort.value === 'rating') list.sort((a,b) => rating(b.id) - rating(a.id))
@@ -441,7 +446,7 @@ onUnmounted(() => {
             </div>
           </article>
         </div>
-        <div v-if="shown.length > visibleCount" class="load-more"><button class="secondary" @click="visibleCount += 8">查看更多好物 ↓</button></div>
+        <div v-if="shown.length > visibleCount" class="load-more"><button class="secondary" @click="visibleCount += 12">查看更多好物 ↓</button></div>
         <div v-if="!shown.length" class="empty">没有找到相关好物。试试其他关键词或分类。 <button class="text-link" @click="selected = '全部好物'; query = ''; priceBand = 'all'">清除筛选</button></div>
       </section>
       <SceneShowcase @add="addMany" @product="detail" @guide="navigate('guide/' + $event)" />
