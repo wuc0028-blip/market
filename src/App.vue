@@ -1,7 +1,5 @@
-<script setup></script>
+<script setup lang="ts">
+import Storefront from './Storefront.vue'
+</script>
 
-<template>
-  <RouterView></RouterView>
-</template>
-
-<style scoped></style>
+<template><Storefront /></template>

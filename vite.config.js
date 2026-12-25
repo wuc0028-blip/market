@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import vueDevTools from "vite-plugin-vue-devtools";
+import { orderMiddleware } from "./server/orders.mjs";
 
 // elementplus按需导入
 import AutoImport from "unplugin-auto-import/vite";
@@ -11,9 +11,10 @@ import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: "./",
   plugins: [
     vue(),
-    vueDevTools(),
+    { name: "local-orders", configureServer(server) { server.middlewares.use(orderMiddleware) }, configurePreviewServer(server) { server.middlewares.use(orderMiddleware) } },
     AutoImport({
       resolvers: [ElementPlusResolver()],
     }),

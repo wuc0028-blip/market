@@ -1,0 +1,56 @@
+[
+  {
+    "id": 1,
+    "name": "声场头戴式耳机",
+    "description": "沉浸聆听 · 舒适包耳",
+    "category": "数码影音",
+    "price": 399,
+    "image": "images/headphones.jpg",
+    "tag": "编辑精选"
+  },
+  {
+    "id": 2,
+    "name": "简序腕表",
+    "description": "极简表盘 · 轻盈表带",
+    "category": "穿搭运动",
+    "price": 269,
+    "image": "images/watch.jpg",
+    "tag": "人气好物"
+  },
+  {
+    "id": 3,
+    "name": "弧光氛围台灯",
+    "description": "柔和光线 · 桌面美学",
+    "category": "居家生活",
+    "price": 189,
+    "image": "images/lamp.jpg",
+    "tag": "生活灵感"
+  },
+  {
+    "id": 4,
+    "name": "跃动轻跑鞋",
+    "description": "轻盈缓震 · 日常出行",
+    "category": "穿搭运动",
+    "price": 329,
+    "image": "images/shoes.jpg",
+    "tag": "热卖"
+  },
+  {
+    "id": 5,
+    "name": "手冲咖啡时光套装",
+    "description": "晨间仪式 · 香气满屋",
+    "category": "咖啡日用",
+    "price": 129,
+    "image": "images/coffee.jpg",
+    "tag": "精选"
+  },
+  {
+    "id": 6,
+    "name": "静听无线耳机",
+    "description": "自由聆听 · 便携设计",
+    "category": "数码影音",
+    "price": 359,
+    "image": "images/audio.jpg",
+    "tag": "新品"
+  }
+]
