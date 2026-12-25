@@ -41,12 +41,23 @@ npm run preview
 - 结算包含地址确认、模拟支付、支付结果和订单详情。
 - 订单支持状态筛选、取消、模拟发货、确认收货、评价和再次购买。
 - 灵感助手支持自然语言品类与预算匹配，也可手动调整条件。当前采用本地规则，未调用大模型。
+- 六篇生活选购指南覆盖桌面布置、咖啡、阅读、通勤、周末出行和送礼。指南支持分类浏览、页内跳转与按需勾选搭配商品。
+- 场景搭配展示组合理由和实时合计，可将选中的商品一起加入购物车。
+- 发现推荐依据本机浏览与收藏记录生成，支持品类、预算筛选和清除浏览记录。
+- 商品对比支持最多三件商品，展示价格、适用人群、参考规格和购买前注意事项。
+- 商品详情补充使用建议、参考规格和常见问题。用户提问仅保存在本机。
+- 搜索支持商品和选购指南，商品列表支持价格范围筛选。
 - 支持移动端布局、键盘操作、弹层焦点管理和减少动态效果偏好。
 
 ## 数据与实现
 
 - `src/Storefront.vue` 负责首页、购物车与灵感助手。
 - `src/ProductExperience.vue` 负责商品展示与页内导航。
+- `src/shoppingContent.ts` 保存原创指南、商品建议和演示规格。
+- `src/GuideExperience.vue`、`src/GuideShelf.vue` 提供指南阅读与首页入口。
+- `src/SceneShowcase.vue`、`src/SceneBundle.vue` 提供场景搭配和组合购买交互。
+- `src/DiscoveryShelf.vue`、`src/CompareExperience.vue` 提供本地推荐与商品对比。
+- `src/content-experience.css` 定义指南、搭配和对比页面的响应式样式。
 - `src/storefront-theme.css` 定义产品展示、导航和响应式视觉样式。
 - `src/MemberWorkspace.vue` 负责会员、地址、结算、支付和订单页面。
 - `src/commerce.ts` 定义订单状态、地址和支付方式等类型。
@@ -56,6 +67,8 @@ npm run preview
 - `tests/orders.test.mjs` 使用独立临时目录验证订单金额、状态变更和持久化。
 
 本项目为作品集演示。支付不会扣款，发货为模拟操作，商品评分与初始评价为示例。未接入真实账户、支付网关或物流服务。建议使用虚构地址体验流程。
+
+指南中的选购建议为本项目原创。商品规格和问答为演示内容，不能作为真实商品参数依据。个性化推荐使用本地规则，不向外部服务发送浏览记录。
 
 原小兔鲜接口和页面保留在 `src/apis` 与 `src/views`，新版使用独立的数据和页面实现。
 
@@ -70,6 +83,8 @@ GitHub Pages 仅托管静态页面，订单流程使用浏览器本地存储。�
 产品展示与导航参考 [Apple 官网](https://www.apple.com/) 和 [AirPods Pro 产品页](https://www.apple.com/airpods-pro/)。
 
 商品评价与评分筛选参考 [Amazon Buy with Prime 的评价展示说明](https://buywithprime.amazon.com/knowledge-center/reviews-from-amazon)。界面与文案为本项目设计。
+
+场景选购参考 [IKEA 的空间灵感内容](https://www.ikea.com/gb/en/rooms/living-room/how-to/very-small-living-room-ideas-to-maximise-your-space-pub655da950/)，收藏整理参考 [Etsy 的收藏使用说明](https://help.etsy.com/hc/en-in/articles/115015439627-How-to-Keep-Track-of-Items-and-Shops-You-Love?segment=shopping)。指南配图来自 [Unsplash](https://unsplash.com/)，已保存在 `public/images/guide-*.jpg`。
 
 商品图片来自 Unsplash，已下载至 `public/images`，运行时无需外部图片服务。商品名称与价格为演示数据。
 

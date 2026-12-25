@@ -50,3 +50,4 @@ onUnmounted(() => {
 </style>
 
 <style src="./storefront-theme.css"></style>
+<style src="./content-experience.css"></style>

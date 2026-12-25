@@ -3,6 +3,12 @@ import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import ShopIcon from './ShopIcon.vue'
 import MemberWorkspace from './MemberWorkspace.vue'
 import ProductExperience from './ProductExperience.vue'
+import GuideShelf from './GuideShelf.vue'
+import GuideExperience from './GuideExperience.vue'
+import SceneShowcase from './SceneShowcase.vue'
+import DiscoveryShelf from './DiscoveryShelf.vue'
+import CompareExperience from './CompareExperience.vue'
+import { guides, type Guide } from './shoppingContent'
 import { useShopNavigation } from './useShopNavigation'
 import { defaultAddress, transitions, type Address, type Profile, type Order, type OrderStatus, type PaymentMethod, type Review } from './commerce'
 defineEmits<{ replayIntro: [] }>()
@@ -10,6 +16,8 @@ const { route, go } = useShopNavigation()
 import { categories, products, readSaved, type Category, type Product } from './catalog'
 const selected = ref<Category | '全部好物'>('全部好物')
 const query = ref('')
+const priceBand = ref('all')
+const questions = ref<Record<number, { text: string; date: string }[]>>(readSaved('lx-questions', {}))
 const favorites = ref<number[]>(readSaved('lx-favorites', []))
 const cart = ref<Record<number, number>>(readSaved('lx-cart', {}))
 const orders = ref<Order[]>(readSaved<Order[]>('lx-orders', []).map(o => ({ ...o, status: o.status || 'pending' })))
@@ -25,6 +33,14 @@ const searchOpen = ref(false)
 const searchTerm = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const searchTrigger = ref<HTMLButtonElement | null>(null)
+const guideSuggestions = computed(() => {
+  const term = searchTerm.value.trim()
+  return term ? guides.filter(g => (g.title + g.label + g.summary).includes(term)).slice(0, 3) : []
+})
+const matchingGuides = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return term ? guides.filter(g => (g.title + g.label + g.summary + g.paragraphs.join('')).toLowerCase().includes(term)) : []
+})
 const suggestions = computed(() => {
   const term = searchTerm.value.trim().toLowerCase()
   return term ? products.filter(p => (p.name + p.category + p.description).toLowerCase().includes(term)).slice(0, 5) : []
@@ -92,9 +108,10 @@ function selectAll() { selectedCart.value = allSelected.value ? [] : cartItems.v
 
 const sort = ref('recommended')
 const visibleCount = ref(8)
-watch([selected, query, sort], () => { visibleCount.value = 8 })
+watch([selected, query, sort, priceBand], () => { visibleCount.value = 8 })
 
-const panel = ref<'cart' | 'favorites' | 'orders' | 'assistant' | 'compare' | null>(null)
+const panel = ref<'cart' | 'favorites' | 'orders' | 'assistant' | null>(null)
+const routeGuide = computed(() => route.value.startsWith('guide/') ? guides.find(g => g.id === route.value.split('/')[1]) : undefined)
 const routeProduct = computed(() => route.value.startsWith('product/') ? products.find(p => p.id === Number(route.value.split('/')[1])) : undefined)
 const preference = ref<Category>('数码影音')
 const budget = ref(400)
@@ -128,7 +145,7 @@ const recommended = computed(() => products.filter(p => p.category === preferenc
 const notice = ref('')
 let timer: ReturnType<typeof setTimeout>
 function toast(message: string) { notice.value = message; clearTimeout(timer); timer = setTimeout(() => notice.value = '', 2400) }
-watch([favorites, cart, orders, profile, addresses, recent], () => {
+watch([favorites, cart, orders, profile, addresses, recent, questions], () => {
   try {
     localStorage.setItem('lx-favorites', JSON.stringify(favorites.value))
     localStorage.setItem('lx-cart', JSON.stringify(cart.value))
@@ -136,10 +153,11 @@ watch([favorites, cart, orders, profile, addresses, recent], () => {
     localStorage.setItem('lx-profile', JSON.stringify(profile.value))
     localStorage.setItem('lx-addresses', JSON.stringify(addresses.value))
     localStorage.setItem('lx-recent', JSON.stringify(recent.value))
+    localStorage.setItem('lx-questions', JSON.stringify(questions.value))
   } catch { toast('浏览器无法保存本地数据') }
 }, { deep: true })
 const shown = computed(() => {
-  const list = products.filter(p => (selected.value === '全部好物' || p.category === selected.value) && (p.name + p.category + p.description).toLowerCase().includes(query.value.trim().toLowerCase()))
+  const list = products.filter(p => (priceBand.value === 'all' || (priceBand.value === '500+' ? p.price >= 500 : p.price <= Number(priceBand.value))) && (selected.value === '全部好物' || p.category === selected.value) && (p.name + p.category + p.description).toLowerCase().includes(query.value.trim().toLowerCase()))
   if (sort.value === 'price-low') list.sort((a,b) => a.price - b.price)
   if (sort.value === 'price-high') list.sort((a,b) => b.price - a.price)
   if (sort.value === 'rating') list.sort((a,b) => rating(b.id) - rating(a.id))
@@ -162,12 +180,26 @@ function compare(id: number) {
   else toast('最多对比 3 件商品')
 }
 function navigate(path: string) { panel.value = null; go(path) }
+function openGuide(guide: Guide) { navigate('guide/' + guide.id) }
+function addMany(ids: number[]) {
+  ids.forEach(id => {
+    cart.value[id] = Math.min(99, (cart.value[id] || 0) + 1)
+    if (!selectedCart.value.includes(id)) selectedCart.value.push(id)
+  })
+  panel.value = 'cart'; toast('已加入 ' + ids.length + ' 件商品')
+}
+function saveQuestion(id: number, text: string) {
+  const value = text.trim().slice(0, 200)
+  if (!value) return
+  questions.value[id] = [{ text: value, date: new Date().toLocaleDateString('zh-CN') }, ...(questions.value[id] || [])]
+  toast('问题已保存在本机')
+}
 const cartItems = computed(() => products.filter(p => (cart.value[p.id] || 0) > 0))
 const count = computed(() => Object.values(cart.value).reduce((a, b) => a + b, 0))
 function scrollBehavior(): ScrollBehavior { return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }
 function scrollCollection() { document.getElementById('collection')?.scrollIntoView({ behavior: scrollBehavior() }) }
 function browse(category: Category | '全部好物') {
-  selected.value = category; query.value = ''
+  selected.value = category; query.value = ''; priceBand.value = 'all'
   if (route.value !== 'home') {
     navigate('home')
     const stop = watch(route, async value => {
@@ -175,9 +207,9 @@ function browse(category: Category | '全部好物') {
     })
   } else scrollCollection()
 }
-function home() { navigate('home'); selected.value = '全部好物'; query.value = ''; panel.value = null; window.scrollTo({ top: 0, behavior: scrollBehavior() }) }
+function home() { navigate('home'); selected.value = '全部好物'; query.value = ''; priceBand.value = 'all'; panel.value = null; window.scrollTo({ top: 0, behavior: scrollBehavior() }) }
 function search() {
-  selected.value = '全部好物'
+  selected.value = '全部好物'; priceBand.value = 'all'
   if (route.value === 'home') scrollCollection()
   else {
     navigate('home')
@@ -311,6 +343,7 @@ onUnmounted(() => {
         <nav class="nav" aria-label="主导航">
           <button :class="{ 'nav-current': route === 'home' && selected === '全部好物' }" @click="home(); closeSearch(false)">发现</button>
           <button v-for="c in categories" :key="c" :class="{ 'nav-current': route === 'home' && selected === c }" @click="browse(c); closeSearch(false)">{{ c }}</button>
+          <button :class="{ 'nav-current': route === 'guides' || routeGuide }" @click="navigate('guides'); closeSearch(false)">灵感指南</button>
           <button @click="panel = 'assistant'; closeSearch(false)">灵感助手</button>
         </nav>
         <div class="actions">
@@ -334,6 +367,7 @@ onUnmounted(() => {
           <div v-else class="search-suggestions">
             <strong>商品建议</strong>
             <button v-for="p in suggestions" :key="p.id" @click="searchDetail(p)"><img :src="p.image" alt="" />{{ p.name }}<small>¥ {{ p.price }}</small></button>
+            <template v-if="guideSuggestions.length"><strong>相关指南</strong><button v-for="g in guideSuggestions" :key="g.id" @click="closeSearch(false); openGuide(g)">{{ g.title }} <small>{{ g.label }}</small></button></template>
             <button @click="submitSearch">查看全部搜索结果 <ShopIcon name="arrow" :size="16" /></button>
           </div>
         </div>
@@ -365,16 +399,7 @@ onUnmounted(() => {
           <button aria-label="下一期" @click="moveSlide(1)">›</button>
         </div>
       </section>
-      <section v-reveal class="story-section" aria-label="生活场景精选">
-        <button class="story story-green" @click="browse('居家生活')">
-          <span class="story-copy"><small>LIVING EDIT</small><strong>理想居家角落</strong><span>发现家居好物 →</span></span>
-          <img :src="products.find(p => p.id === 9)?.image" alt="桌面绿植" />
-        </button>
-        <button class="story story-coffee" @click="browse('咖啡日用')">
-          <span class="story-copy"><small>COFFEE EDIT</small><strong>日常咖啡时光</strong><span>发现咖啡好物 →</span></span>
-          <img :src="products.find(p => p.id === 5)?.image" alt="咖啡时光" />
-        </button>
-      </section>
+      <GuideShelf @guide="openGuide" @library="navigate('guides')" />
       <section v-reveal class="category-section" aria-labelledby="category-title">
         <div class="section-line"><div><div class="kicker">EXPLORE</div><h2 id="category-title">按需逛逛</h2></div><button class="text-link" @click="browse('全部好物')">查看全部 <ShopIcon name="arrow" :size="18" /></button></div>
         <div class="categories">
@@ -389,8 +414,15 @@ onUnmounted(() => {
         <div class="section-line"><div><div class="kicker">CURATED COLLECTION</div><h2>灵感好物</h2></div><div class="collection-tools"><span class="result-count">{{ shown.length }} 件好物</span><label>排序
           <select v-model="sort" aria-label="商品排序"><option value="recommended">推荐排序</option><option value="price-low">价格从低到高</option><option value="price-high">价格从高到低</option><option value="rating">评分优先</option></select>
         </label></div></div>
+        <div class="price-filter"><label>价格范围
+          <select v-model="priceBand" aria-label="价格范围"><option value="all">不限</option><option value="200">¥ 200 以内</option><option value="500">¥ 500 以内</option><option value="1000">¥ 1,000 以内</option><option value="500+">¥ 500 及以上</option></select>
+        </label></div>
         <div class="filters" aria-label="商品分类">
           <button v-for="c in (['全部好物', ...categories] as const)" :key="c" :class="{ chosen: selected === c }" @click="selected = c">{{ c }}</button>
+        </div>
+        <div v-if="matchingGuides.length" class="search-guide-results">
+          <strong>相关选购指南</strong>
+          <button v-for="g in matchingGuides" :key="g.id" @click="openGuide(g)">{{ g.title }} →</button>
         </div>
         <div v-if="shown.length" class="products">
           <article v-for="p in shown.slice(0, visibleCount)" :key="p.id" class="product">
@@ -409,8 +441,10 @@ onUnmounted(() => {
           </article>
         </div>
         <div v-if="shown.length > visibleCount" class="load-more"><button class="secondary" @click="visibleCount += 8">查看更多好物 ↓</button></div>
-        <div v-if="!shown.length" class="empty">没有找到相关好物。试试其他关键词或分类。 <button class="text-link" @click="selected = '全部好物'; query = ''">清除筛选</button></div>
+        <div v-if="!shown.length" class="empty">没有找到相关好物。试试其他关键词或分类。 <button class="text-link" @click="selected = '全部好物'; query = ''; priceBand = 'all'">清除筛选</button></div>
       </section>
+      <SceneShowcase @add="addMany" @product="detail" @guide="navigate('guide/' + $event)" />
+      <DiscoveryShelf v-if="recent.length || favorites.length" :recent="recent" :favorites="favorites" @product="detail" @reset-history="recent = []; toast('浏览记录已清除')" />
       <section v-reveal class="experience-strip">
         <div><span>◇</span><strong>精选生活好物</strong><small>按场景发现商品</small></div>
         <div><span>♡</span><strong>心愿清单</strong><small>收藏喜欢的商品</small></div>
@@ -418,25 +452,25 @@ onUnmounted(() => {
         <button @click="navigate('account')"><span>◎</span><strong>会员中心</strong><small>管理个人购物空间 →</small></button>
       </section>
     </main>
+    <GuideExperience v-else-if="route === 'guides' || routeGuide" :guide="routeGuide"
+      @navigate="navigate" @product="detail" @add="addMany" @assistant="panel = 'assistant'" />
+    <CompareExperience v-else-if="route === 'compare'" :selected="comparison" @home="home" @toggle="compare"
+      @product="detail" @add="addFromDetail($event, 1)" />
     <ProductExperience v-else-if="routeProduct" :product="routeProduct" :favorite="favorites.includes(routeProduct.id)"
       :compared="comparison.includes(routeProduct.id)" :rating="rating(routeProduct.id)" :reviews="productReviews(routeProduct)"
-      @home="home" @product="detail" @add="addFromDetail" @favorite="favorite" @compare="compare" />
+      :questions="questions[routeProduct.id] || []"
+      @home="home" @product="detail" @add="addFromDetail" @favorite="favorite" @compare="compare" @question="saveQuestion" />
     <MemberWorkspace v-else :route="route" :profile="profile" :addresses="addresses" :orders="orders"
       :cart-items="selectedItems" :cart="cart" :total="selectedTotal" :favorites="favorites" :recent="recent" :busy="submitting"
       @navigate="navigate" @save-profile="profile = $event; toast('资料已保存')" @save-address="saveAddress"
       @delete-address="deleteAddress" @default-address="defaultTo" @place-order="placeOrder" @update-order="updateOrder"
       @reorder="reorder" @favorites="panel = 'favorites'" @product="detail" @cart="panel = 'cart'" />
     <footer>乐享购物 <span>为日常发现好物 · 演示商城</span><button class="replay-intro" @click="home(); $emit('replayIntro')">重播开场动画 ↗</button></footer>
-    <button v-if="comparison.length && (route === 'home' || routeProduct) && !panel" class="compare-float" @click="panel = 'compare'">对比商品 · {{ comparison.length }}/3</button>
+    <button v-if="comparison.length && (route === 'home' || routeProduct) && !panel" class="compare-float" @click="navigate('compare')">对比商品 · {{ comparison.length }}/3</button>
     <Transition><div v-if="notice" class="toast" role="status">{{ notice }}</div></Transition>
     <div v-if="panel" class="overlay" @click.self="panel = null">
-      <aside class="drawer" role="dialog" aria-modal="true" :aria-label="{ cart:'购物车', favorites:'心愿清单', orders:'我的订单', assistant:'灵感助手', compare:'商品对比' }[panel]">
-        <div class="drawer-head"><h2>{{ { cart:'购物车', favorites:'心愿清单', orders:'我的订单', assistant:'灵感助手', compare:'商品对比' }[panel] }}</h2><button class="icon-btn" aria-label="关闭" @click="panel = null"><ShopIcon name="close" /></button></div>
-        <template v-if="panel === 'compare'">
-          <p>选择最多 3 件商品，比较价格与特点。</p>
-          <div v-for="p in products.filter(x => comparison.includes(x.id))" :key="p.id" class="drawer-item"><img :src="p.image" :alt="p.name" /><div><strong>{{ p.name }}</strong><p>¥ {{ p.price }} · ★ {{ rating(p.id) }}</p><p>{{ p.description }}</p><button class="text-link" @click="compare(p.id)">移出对比</button></div></div>
-          <p v-if="!comparison.length" class="empty">请先从商品卡片加入对比。</p>
-        </template>
+      <aside class="drawer" role="dialog" aria-modal="true" :aria-label="{ cart:'购物车', favorites:'心愿清单', orders:'我的订单', assistant:'灵感助手' }[panel]">
+        <div class="drawer-head"><h2>{{ { cart:'购物车', favorites:'心愿清单', orders:'我的订单', assistant:'灵感助手' }[panel] }}</h2><button class="icon-btn" aria-label="关闭" @click="panel = null"><ShopIcon name="close" /></button></div>
         <template v-if="panel === 'assistant'">
           <div class="assistant-intro"><ShopIcon name="spark" /><p>告诉我你的偏好和预算，我会从当前商品中筛选好物。此助手使用本地规则演示。</p></div>
           <div class="guide-examples"><button v-for="example in ['推荐 300 元以内的居家好物','找 400 元以内的耳机','推荐咖啡日用']" :key="example" class="secondary" @click="askGuide(example)">{{ example }}</button></div>

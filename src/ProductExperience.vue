@@ -2,13 +2,15 @@
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import ShopIcon from './ShopIcon.vue'
 import { products, type Product, type Category } from './catalog'
+import { productEditorial } from './shoppingContent'
 const props = defineProps<{
   product: Product; favorite: boolean; compared: boolean; rating: number
   reviews: { name: string; stars: number; text: string }[]
+  questions: { text: string; date: string }[]
 }>()
 const emit = defineEmits<{
   home: []; product: [product: Product]; add: [id: number, quantity: number]
-  favorite: [id: number]; compare: [id: number]
+  favorite: [id: number]; compare: [id: number]; question: [id: number, text: string]
 }>()
 const quantity = ref(1)
 const zoomed = ref(false)
@@ -19,7 +21,14 @@ function imageLoaded(event: Event) {
 }
 const reviewFilter = ref('all')
 const section = ref('overview')
-const sections = [{ id: 'overview', label: '概览' }, { id: 'features', label: '商品特点' }, { id: 'reviews', label: '用户评价' }]
+const questionDraft = ref('')
+const editorial = computed(() => productEditorial[props.product.id])
+function submitQuestion() {
+  const text = questionDraft.value.trim()
+  if (!text) return
+  emit('question', props.product.id, text); questionDraft.value = ''
+}
+const sections = [{ id: 'overview', label: '概览' }, { id: 'features', label: '选购信息' }, { id: 'questions', label: '常见问题' }, { id: 'reviews', label: '用户评价' }]
 const scenes: Record<Category, string> = {
   '数码影音': '日常影音与桌面使用', '居家生活': '居家与工作空间',
   '穿搭运动': '日常出行与穿搭', '咖啡日用': '咖啡与日常饮用',
@@ -49,7 +58,7 @@ function track() {
   })
 }
 watch(() => props.product.id, () => {
-  quantity.value = 1; zoomed.value = false; portrait.value = false; reviewFilter.value = 'all'; section.value = 'overview'
+  quantity.value = 1; zoomed.value = false; portrait.value = false; questionDraft.value = ''; reviewFilter.value = 'all'; section.value = 'overview'
 })
 onMounted(() => { window.addEventListener('scroll', track, { passive: true }); track() })
 onUnmounted(() => { window.removeEventListener('scroll', track); cancelAnimationFrame(frame) })
@@ -92,10 +101,31 @@ onUnmounted(() => { window.removeEventListener('scroll', track); cancelAnimation
       </div>
     </section>
     <section id="detail-features" class="detail-section feature-section">
-      <div class="detail-kicker">PRODUCT HIGHLIGHTS</div><h2>商品特点</h2>
+      <div class="detail-kicker">PRODUCT HIGHLIGHTS</div><h2>选购信息</h2>
       <div class="feature-grid">
         <article v-for="(f, i) in features" :key="f"><small>0{{ i + 1 }}</small><h3>{{ f }}</h3></article>
         <article><small>使用场景</small><h3>{{ scenes[product.category] }}</h3></article>
+      </div>
+      <div v-if="editorial" class="editorial-notes">
+        <div><h3>适合谁</h3><p>{{ editorial.fit }}</p></div>
+        <div><h3>选购提醒</h3><p>{{ editorial.consideration }}</p></div>
+        <div class="spec-table"><h3>规格参考 <small>示例资料</small></h3>
+          <dl><template v-for="[label, value] in editorial.specs" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></template></dl>
+        </div>
+      </div>
+    </section>
+    <section id="detail-questions" class="detail-section question-section">
+      <div class="detail-kicker">QUESTIONS & ANSWERS</div><h2>常见问题</h2>
+      <div class="faq-list">
+        <details v-for="[q, a] in editorial?.questions || []" :key="q"><summary>{{ q }}</summary><p>{{ a }}</p></details>
+      </div>
+      <form class="question-form" @submit.prevent="submitQuestion">
+        <label for="question-draft">还有想了解的内容？</label>
+        <textarea id="question-draft" v-model="questionDraft" maxlength="200" required placeholder="记录你的问题，仅保存在当前浏览器"></textarea>
+        <button class="secondary">保存问题</button>
+      </form>
+      <div v-if="questions.length" class="local-questions"><h3>我的问题</h3>
+        <p v-for="(q, i) in questions" :key="i">{{ q.text }} <small>{{ q.date }} · 本机记录</small></p>
       </div>
     </section>
     <section id="detail-reviews" class="detail-section review-section">
