@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import ShopIcon from './ShopIcon.vue'
 import FavoriteHeart from './FavoriteHeart.vue'
+import CampaignCarousel from './CampaignCarousel.vue'
 import MemberWorkspace from './MemberWorkspace.vue'
 import ProductExperience from './ProductExperience.vue'
 import GuideShelf from './GuideShelf.vue'
@@ -27,8 +28,6 @@ const addresses = ref<Address[]>(readSaved('lx-addresses', [{ ...defaultAddress 
 const recent = ref<number[]>(readSaved('lx-recent', []))
 const comparison = ref<number[]>([])
 const selectedCart = ref<number[]>(Object.keys(cart.value).map(Number))
-const slideIndex = ref(0)
-const heroElement = ref<HTMLElement | null>(null)
 const scrolled = ref(false)
 const searchOpen = ref(false)
 const searchTerm = ref('')
@@ -59,22 +58,11 @@ function submitSearch() {
   closeSearch(false); search()
 }
 function searchDetail(p: Product) { closeSearch(false); detail(p) }
-function quickAdd(p: Product) { add(p.id); panel.value = 'cart' }
-let touchStart = 0
-function onHeroTouchStart(event: TouchEvent) { touchStart = event.changedTouches[0]?.clientX || 0 }
-function onHeroTouchEnd(event: TouchEvent) {
-  const distance = (event.changedTouches[0]?.clientX || 0) - touchStart
-  if (Math.abs(distance) > 55) moveSlide(distance < 0 ? 1 : -1)
-}
 let frame = 0
 function updateScroll() {
   if (frame) return
   frame = requestAnimationFrame(() => {
     frame = 0; scrolled.value = window.scrollY > 8
-    if (heroElement.value && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const drift = Math.min(42, Math.max(0, window.scrollY * .09))
-      heroElement.value.style.setProperty('--hero-drift', drift + 'px')
-    }
   })
 }
 const revealObservers = new WeakMap<HTMLElement, IntersectionObserver>()
@@ -91,14 +79,6 @@ const vReveal = {
   },
   unmounted(el: HTMLElement) { revealObservers.get(el)?.disconnect(); revealObservers.delete(el) },
 }
-const slides = [
-  { subtitle: '沉浸聆听，舒适包耳。', color: '#f6d84c', product: 1, label: '声音灵感' },
-  { subtitle: '柔和光线，点亮日常空间。', color: '#e8e9e8', product: 3, label: '居家灵感' },
-  { subtitle: '从一杯手冲，开启咖啡时光。', color: '#ead6c0', product: 5, label: '咖啡灵感' },
-]
-const slide = computed(() => slides[slideIndex.value]!)
-const slideProduct = computed(() => products.find(p => p.id === slide.value.product)!)
-function moveSlide(delta: number) { slideIndex.value = (slideIndex.value + delta + slides.length) % slides.length }
 const selectedItems = computed(() => cartItems.value.filter(p => selectedCart.value.includes(p.id)))
 const selectedTotal = computed(() => selectedItems.value.reduce((sum, p) => sum + p.price * (cart.value[p.id] || 0), 0))
 const allSelected = computed(() => !!cartItems.value.length && cartItems.value.every(p => selectedCart.value.includes(p.id)))
@@ -381,30 +361,7 @@ onUnmounted(() => {
     </header>
     <div v-if="searchOpen" class="search-scrim" @click="closeSearch()"></div>
     <main v-if="route === 'home'" class="main">
-      <section ref="heroElement" class="hero" :class="'slide-' + slideIndex" aria-label="本期精选" aria-roledescription="轮播"
-        :style="{ '--hero-color': slide.color }" @touchstart.passive="onHeroTouchStart" @touchend.passive="onHeroTouchEnd"
-        @keydown.left="moveSlide(-1)" @keydown.right="moveSlide(1)">
-        <Transition name="photo-fade">
-          <div :key="slideIndex" class="hero-photo" :style="{ backgroundImage: 'url(' + slideProduct.image + ')' }"></div>
-        </Transition>
-        <Transition name="hero-copy" mode="out-in">
-          <div :key="slideIndex" class="hero-content" aria-live="polite">
-            <div class="eyebrow">{{ slide.label }} · 本期精选</div>
-            <h1>{{ slideProduct.name }}</h1>
-            <p>{{ slide.subtitle }}</p>
-            <div class="hero-actions">
-              <button class="primary" @click="detail(slideProduct)">了解详情</button>
-              <button class="hero-buy" @click="quickAdd(slideProduct)">加入购物车 <ShopIcon name="arrow" :size="17" /></button>
-            </div>
-          </div>
-        </Transition>
-        <div class="hero-index">
-          <button aria-label="上一期" @click="moveSlide(-1)">‹</button>
-          <button v-for="(_, index) in slides" :key="index" class="slide-dot" :class="{ active: slideIndex === index }"
-            :aria-label="'第 ' + (index + 1) + ' 期'" :aria-current="slideIndex === index ? 'true' : undefined" @click="slideIndex = index"></button>
-          <button aria-label="下一期" @click="moveSlide(1)">›</button>
-        </div>
-      </section>
+      <CampaignCarousel @browse="browse" @product="id => { const p = products.find(x => x.id === id); if (p) detail(p) }" />
       <GuideShelf @guide="openGuide" @library="navigate('guides')" />
       <section v-reveal class="category-section" aria-labelledby="category-title">
         <div class="section-line"><div><div class="kicker">EXPLORE</div><h2 id="category-title">按需逛逛</h2></div><button class="text-link" @click="browse('全部好物')">查看全部 <ShopIcon name="arrow" :size="18" /></button></div>
