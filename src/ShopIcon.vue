@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{ name: string; size?: number }>()
 const paths: Record<string,string> = {
+  user:'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z M3.5 21a8.5 8.5 0 0 1 17 0',
   bag:'M5 8h14l1 13H4L5 8Z M9 9V6a3 3 0 0 1 6 0v3',
   search:'M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Z M16 16l5 5',
   heart:'M20.8 8.5c0 4.5-5.8 8.5-8.8 11-3-2.5-8.8-6.5-8.8-11a4.8 4.8 0 0 1 8.8-2.7 4.8 4.8 0 0 1 8.8 2.7Z',

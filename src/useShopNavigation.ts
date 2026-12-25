@@ -3,7 +3,7 @@ export function useShopNavigation() {
   const route = ref(window.location.hash.slice(2) || 'home')
   const sync = () => {
     route.value = window.location.hash.slice(2) || 'home'
-    window.scrollTo({ top: 0 })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
   function go(path = 'home') {
     if (path === 'home') {

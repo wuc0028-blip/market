@@ -30,7 +30,10 @@ npm run preview
 
 ## 购物体验
 
-- 三期精选轮播、生活场景入口、14 件示例商品和分类筛选。
+- 全幅产品主视觉、三期精选轮播、触屏滑动、生活场景入口和分类筛选。
+- 毛玻璃固定导航、展开式搜索与实时建议，支持 Ctrl / ⌘ K。
+- 独立商品展示页提供图片缩放、页内导航、滚动定位和评价筛选。
+- 滚动渐显与轻微主视觉视差支持系统减少动态效果偏好。
 - 搜索、价格与评分排序、分页加载、商品对比、收藏和最近浏览。
 - 商品详情支持数量选择、示例评价筛选和个人评价展示。
 - 购物车支持单选、全选、数量调整和按选中商品结算。
@@ -42,7 +45,9 @@ npm run preview
 
 ## 数据与实现
 
-- `src/Storefront.vue` 负责首页、购物车、商品详情与灵感助手。
+- `src/Storefront.vue` 负责首页、购物车与灵感助手。
+- `src/ProductExperience.vue` 负责商品展示与页内导航。
+- `src/storefront-theme.css` 定义产品展示、导航和响应式视觉样式。
 - `src/MemberWorkspace.vue` 负责会员、地址、结算、支付和订单页面。
 - `src/commerce.ts` 定义订单状态、地址和支付方式等类型。
 - `server/catalog.json` 是前后端共用的商品数据。
@@ -61,6 +66,8 @@ npm run preview
 GitHub Pages 仅托管静态页面，订单流程使用浏览器本地存储。需要验证 Node 订单接口时使用本地开发服务或启用接口的预览服务。
 
 ## 设计参考与图片
+
+产品展示与导航参考 [Apple 官网](https://www.apple.com/) 和 [AirPods Pro 产品页](https://www.apple.com/airpods-pro/)。
 
 商品评价与评分筛选参考 [Amazon Buy with Prime 的评价展示说明](https://buywithprime.amazon.com/knowledge-center/reviews-from-amazon)。界面与文案为本项目设计。
 

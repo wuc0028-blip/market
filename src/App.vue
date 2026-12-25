@@ -48,3 +48,5 @@ onUnmounted(() => {
 @keyframes storefront-reveal{0%,55%{transform:scale(1.025);opacity:.88}100%{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.intro-entering{animation:none}.replay-intro{display:none}}
 </style>
+
+<style src="./storefront-theme.css"></style>
